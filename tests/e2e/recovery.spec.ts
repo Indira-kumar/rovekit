@@ -1,0 +1,153 @@
+import { isDeepStrictEqual } from 'node:util'
+import { readFile } from 'node:fs/promises'
+import { MAX_DOCUMENT, MAX_IMPORT, MAX_SNAPSHOT, MiB } from '../../src/core/model'
+import { backup, button, dataStored, expect, home, openExample, restore, test } from './browser'
+
+const json = (content: string | Buffer) => ({
+  name: 'input.json',
+  mimeType: 'application/json',
+  buffer: Buffer.isBuffer(content) ? content : Buffer.from(content),
+})
+
+test('broken or oversized inputs leave existing data unchanged and allow retry', async ({
+  page,
+}) => {
+  await openExample(page)
+  await home(page)
+  const before = await dataStored(page)
+  await button(page, 'Restore backup').click()
+  const dialog = page.getByRole('dialog')
+  const valid = await readFile('fixtures/valid-v1.json', 'utf8')
+  for (const [file, message] of [
+    [json('{"version":'), /Invalid JSON/],
+    [json('{"version":7}'), /Unsupported backup version/],
+    [json(await readFile('fixtures/broken-v1.json')), /SHA-256/],
+    [json(valid.replace('"messageId":', '"messageId":"missing", "extra":')), /Unexpected field/],
+    [json(Buffer.alloc(MAX_SNAPSHOT + 1)), /25 MiB/],
+  ] as const) {
+    await dialog.getByLabel('Choose backup').setInputFiles(file)
+    await expect(dialog.getByRole('alert')).toHaveText(message)
+    await expect(button(page, 'Restore as new workspace')).toBeDisabled()
+    expect((await dataStored(page)) === before).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await button(page, 'New workspace').click()
+  for (const [file, message] of [
+    [json('{'), /Malformed JSON/],
+    [json('[]'), /No conversations/],
+    [json('{"chats":[]}'), /array/],
+    [json(Buffer.alloc(MAX_IMPORT + 1)), /20 MiB/],
+  ] as const) {
+    await dialog.getByLabel('Choose conversations.json').setInputFiles(file)
+    await expect(dialog.getByRole('alert')).toHaveText(message)
+    await button(page, 'Remove file').click()
+    expect((await dataStored(page)) === before).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await restore(page, valid)
+  await button(page, 'Open restored workspace').click()
+  expect(
+    isDeepStrictEqual((await backup(page)).snapshot.workspace, JSON.parse(valid).workspace),
+  ).toBe(true)
+})
+
+test('a 25 MiB restore works, and a change that would exceed the backup limit never commits', async ({
+  page,
+}) => {
+  test.setTimeout(70_000)
+  const sample = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  // An opaque source field keeps this large fixture off screen.
+  sample.workspace.conversations[0].opaque = 'x'.repeat(19 * MiB)
+  const compact = JSON.stringify(sample)
+  await page.goto('/')
+  await restore(page, compact + ' '.repeat(MAX_SNAPSHOT - Buffer.byteLength(compact)))
+  await button(page, 'Open restored workspace').click()
+  await button(page, 'Attach').click()
+  const dialog = page.getByRole('dialog')
+  for (const size of [MAX_DOCUMENT + 1, MAX_DOCUMENT]) {
+    await dialog.getByLabel('Choose local file').setInputFiles({
+      name: 'bytes.bin',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.alloc(size),
+    })
+    if (size > MAX_DOCUMENT) {
+      await expect(dialog.getByRole('alert')).toContainText('5 MiB')
+      await expect(button(page, 'Attach document')).toBeDisabled()
+    } else {
+      await button(page, 'Attach document').click()
+      await expect(dialog.getByRole('alert')).toContainText('25 MiB')
+    }
+  }
+  await page.keyboard.press('Escape')
+  await page.reload()
+  const after = await backup(page)
+  expect(isDeepStrictEqual(after.snapshot.workspace, sample.workspace)).toBe(true)
+})
+
+test('two open tabs cannot lose an edit or resurrect a deleted copy', async ({ page, context }) => {
+  await openExample(page)
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await button(other, 'Edit context').click()
+  await other.getByLabel('Next task').fill('Old tab edit')
+  await button(page, 'Edit context').click()
+  await page.getByLabel('Next task').fill('New committed task')
+  await button(page, 'Save changes').click()
+  await expect(page.getByText('New committed task')).toBeVisible()
+  await button(other, 'Save changes').click()
+  await expect(other.getByRole('alert')).toContainText('changed in another tab')
+  await other.reload()
+  await expect(other.getByText('New committed task')).toBeVisible()
+  await home(page)
+  await button(page, 'Delete Orchard').click()
+  await expect(page.getByRole('dialog')).toContainText('Downloaded backups')
+  await button(page, 'Cancel').click()
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await button(page, 'Delete Orchard').click()
+  await button(page, 'Delete workspace').click()
+  await expect(page.getByText('No saved workspaces yet')).toBeVisible()
+  await button(other, 'Add note').click()
+  await other.getByRole('textbox', { name: 'Private note' }).fill('A draft on a deleted copy')
+  await button(other, 'Save changes').click()
+  await expect(other.getByRole('alert')).toContainText('changed in another tab')
+  expect((await dataStored(page)).includes('PRIVATE_482')).toBe(false)
+})
+
+test('a quota failure creates no partial copy and the same restore can be retried', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // Chromium reserves space after the first write, so establish the cap first.
+  await page.goto('/')
+  await button(page, 'Restore backup').click()
+  const before = await dataStored(page)
+  const session = await context.newCDPSession(page)
+  await session.send('Storage.overrideQuotaForOrigin', { origin: baseURL!, quotaSize: 1 })
+  await page.getByLabel('Choose backup').setInputFiles('fixtures/valid-v1.json')
+  await button(page, 'Restore as new workspace').click()
+  await expect(page.getByRole('alert')).toContainText(/storage is full/i)
+  expect((await dataStored(page)) === before).toBe(true)
+  await session.send('Storage.overrideQuotaForOrigin', { origin: baseURL! })
+  await session.detach()
+  await button(page, 'Restore as new workspace').click()
+  await button(page, 'Open restored workspace').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cedar Trail counts' })).toBeVisible()
+  await home(page)
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+})
+
+test('each example is a new local project with no approvals carried over', async ({ page }) => {
+  await openExample(page)
+  const first = (await backup(page)).snapshot.workspace.id
+  await button(page, 'Portability report').click()
+  await page.getByRole('checkbox', { name: 'Include Next task' }).check()
+  await home(page)
+  await button(page, 'Try an example').click()
+  const second = (await backup(page)).snapshot.workspace.id
+  expect(first).not.toEqual(second)
+  await button(page, 'Portability report').click()
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await home(page)
+  await expect(page.getByRole('listitem')).toHaveCount(2)
+})
