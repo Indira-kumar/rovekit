@@ -197,6 +197,50 @@ describe('v1 snapshot recovery', () => {
     expect(adapter).not.toHaveBeenCalled()
   })
 
+  it('scopes message IDs to a conversation even for IDs resembling object properties', async () => {
+    const value = sample()
+    const w = value.workspace
+    const raw = w.conversations[0] as SampleConversation
+    const other = { ...raw, uuid: '__proto__', chat_messages: [raw.chat_messages[0]!] }
+    w.conversations.push(other)
+    w.decisions[0]!.source!.conversationId = other.uuid
+    expect(await parseSnapshot(JSON.stringify(value), parse)).toEqual(value)
+
+    // The second decision's message exists only in the first conversation.
+    w.decisions[1]!.source!.conversationId = other.uuid
+    await expect(parseSnapshot(JSON.stringify(value), parse)).rejects.toThrow(
+      /decisions\[1\].*message/,
+    )
+    other.chat_messages.push(raw.chat_messages[0]!)
+    await expect(parseSnapshot(JSON.stringify(value), parse)).rejects.toThrow(
+      /Duplicate message ID/,
+    )
+  })
+
+  it('uses the adapter index to distinguish two equal file names in the same message', async () => {
+    const value = sample()
+    const w = value.workspace
+    const raw = w.conversations[0] as SampleConversation
+    const message = raw.chat_messages[2]!
+    const doc = w.documents[1]!
+    const extra = { file_name: doc.name, extracted_content: 'station,km\nPine,5\n' }
+    message.attachments = [extra, ...message.attachments]
+    doc.reference!.index = 1
+    w.documents.push({
+      ...doc,
+      id: 'pine',
+      extractedText: extra.extracted_content,
+      reference: { ...doc.reference!, index: 0 },
+    })
+    expect(await parseSnapshot(JSON.stringify(value), parse)).toEqual(value)
+
+    doc.reference!.index = 0
+    w.documents[2]!.reference!.index = 1
+    await expect(parseSnapshot(JSON.stringify(value), parse)).rejects.toThrow(
+      /differs from its source/,
+    )
+  })
+
   it('checks a long supersession chain without recursive calls', async () => {
     const json = changed((w) => {
       w.decisions = Array.from({ length: 15_000 }, (_, i) => ({
@@ -227,6 +271,13 @@ describe('v1 snapshot recovery', () => {
 })
 
 describe('invalid backups', () => {
+  it('checks later originals even after a valid file', async () => {
+    const json = changed((w) => {
+      w.documents[1]!.original = { ...w.documents[0]!.original!, sha256: 'f'.repeat(64) }
+    })
+    await expect(parseSnapshot(json, parse)).rejects.toThrow(/documents\[1\].*digest mismatch/)
+  })
+
   it('rejects damaged bytes, invalid JSON and unsupported versions without disclosing input', async () => {
     await expect(parseSnapshot(broken, parse)).rejects.toThrow(
       /documents\[0\].*SHA-256 digest mismatch/,
