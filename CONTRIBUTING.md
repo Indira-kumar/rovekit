@@ -45,7 +45,9 @@ npm run test:e2e -- --browser=all
 ```
 
 The quota simulation uses the Chromium DevTools protocol and runs only in
-Chromium. The rest of the suite runs on all three engines.
+Chromium. The rest of the suite runs on all three engines. On a busy machine,
+append `--workers=1 --timeout=120000` to the browser command to run one test
+at a time with a longer timeout.
 
 Make one change per commit, e.g. `fix(): preserve the decision source after editing`.
 Describe the user-visible effect, checks run and compatibility impact. Include a

@@ -54,7 +54,7 @@ test('broken or oversized inputs leave existing data unchanged and allow retry',
 test('a 25 MiB restore works, and a change that would exceed the backup limit never commits', async ({
   page,
 }) => {
-  test.setTimeout(70_000)
+  test.slow()
   const sample = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
   // An opaque source field keeps this large fixture off screen.
   sample.snapshotAt = '2026-06-05T17:00:00Z'

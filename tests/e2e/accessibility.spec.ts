@@ -105,7 +105,8 @@ test('workspace links restore focus without briefly revealing the library', asyn
 })
 
 test('the main screens pass automated accessibility checks', async ({ page }) => {
-  test.setTimeout(65_000)
+  // Multiple axe scans share this test's budget. Respect the runner's timeout.
+  test.slow()
   await page.goto('/')
   await button(page, 'New workspace').waitFor()
   await audit(page)
