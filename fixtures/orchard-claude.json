@@ -1,0 +1,159 @@
+[
+  {
+    "uuid": "00000000-0000-4000-8000-000000000100",
+    "name": "Garden booking architecture",
+    "created_at": "2026-04-08T10:00:00.000Z",
+    "updated_at": "2026-04-08T10:03:00.000Z",
+    "chat_messages": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000101",
+        "parent_message_uuid": "00000000-0000-0000-0000-000000000000",
+        "sender": "human",
+        "created_at": "2026-04-08T10:00:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "We need a simple booking app for our community garden. Gardeners reserve a plot by the hour from the shared tablet in the shed. What should we use for storage?"
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000102",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000101",
+        "sender": "assistant",
+        "created_at": "2026-04-08T10:01:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "I propose PostgreSQL for reservations. We can store one row per booking, with a plot ID and start and end times."
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000103",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000102",
+        "sender": "human",
+        "created_at": "2026-04-08T10:02:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "That works for the first draft. Here are the rules the committee agreed on."
+          }
+        ],
+        "attachments": [
+          {
+            "file_name": "rules.md",
+            "extracted_content": "# Garden booking rules\n\nTreat reservations as half-open intervals. Adjacent bookings are valid.\nOnly bookings on the same plot can overlap.\nUse local time and require the end time to be later than the start time.\n",
+            "sha256": "c0990eea65074a7041862c74b668c3d75644b674883ff79f4c9093d02dfd34ce"
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000104",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000103",
+        "sender": "assistant",
+        "created_at": "2026-04-08T10:03:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "Two bookings can touch at an endpoint. I’ll keep a separate plot ID on each reservation so different plots can be booked at the same time."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "uuid": "00000000-0000-4000-8000-000000000200",
+    "name": "Offline storage & booking conflicts",
+    "created_at": "2026-04-16T10:00:00.000Z",
+    "updated_at": "2026-04-16T10:04:00.000Z",
+    "chat_messages": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000201",
+        "parent_message_uuid": "00000000-0000-0000-0000-000000000000",
+        "sender": "human",
+        "created_at": "2026-04-16T10:00:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "The shed loses its internet connection most days. Replace the earlier PostgreSQL proposal. Use SQLite so bookings work without a network connection."
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000202",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000201",
+        "sender": "assistant",
+        "created_at": "2026-04-16T10:01:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "SQLite can live on the tablet. For bookings on the same plot, two intervals overlap when each starts before the other ends."
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000203",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000202",
+        "sender": "human",
+        "created_at": "2026-04-16T10:02:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "Treat reservations as half-open intervals. Adjacent bookings are valid. A booking from 09:00 to 10:00 leaves the plot free at 10:00. Here is the plot list."
+          }
+        ],
+        "attachments": [
+          {
+            "file_name": "plots.csv",
+            "extracted_content": "plot_id,name,beds\nN01,North gate,3\n…"
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000204",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000203",
+        "sender": "assistant",
+        "created_at": "2026-04-16T10:03:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "On plot N01, 09:00–10:00 and 10:00–11:00 are adjacent. A request for 09:30–10:30 conflicts with the first booking because it starts before 10:00 and ends after 09:00."
+          }
+        ]
+      },
+      {
+        "uuid": "00000000-0000-4000-8000-000000000205",
+        "parent_message_uuid": "00000000-0000-4000-8000-000000000204",
+        "sender": "human",
+        "created_at": "2026-04-16T10:04:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "Write a failing test for overlapping reservations on the same plot, then implement the smallest fix."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "uuid": "00000000-0000-4000-8000-000000000300",
+    "name": "Weekend packing list",
+    "created_at": "2026-04-18T10:00:00.000Z",
+    "updated_at": "2026-04-18T10:00:00.000Z",
+    "chat_messages": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000301",
+        "parent_message_uuid": "00000000-0000-0000-0000-000000000000",
+        "sender": "human",
+        "created_at": "2026-04-18T10:00:00.000Z",
+        "content": [
+          {
+            "type": "text",
+            "text": "OTHER_WORKSPACE_917"
+          }
+        ]
+      }
+    ]
+  }
+]

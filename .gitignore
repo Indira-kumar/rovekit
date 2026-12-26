@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.local/
+*.log
+.DS_Store
+.env*
+# Keep personal exports and downloaded snapshots out of the repository.
+conversations.json
+*.rovekit.json
+*.workspace.json
+*.zip

@@ -1,0 +1,7 @@
+# Orchard illustration
+
+The sample workspace uses a locally bundled WebP. It was made with the built-in
+image generation tool using the following prompt and transcoded at its original
+2172 × 724 resolution. No imported content was used.
+
+> Wide 3:1 panoramic landscape illustration for the Orchard example in an offline project library. A beautiful, original, richly textured hand-printed gouache and silkscreen landscape of a community orchard in late summer. Rolling green hills in many layers, winding light path past neat vegetable beds and a small ivory garden shed with a terracotta roof, a wooden ladder leaning on a lush orange-laden fruit tree filling the right foreground. Tiny orange flowers and leafy bushes along the base. Two little soaring birds. A pale warm yellow sun behind soft distant blue-green hills. Artful flat shapes with tactile dry-brush edges and fine mottled print grain, modern Japanese travel poster sensibility, elegantly simplified, lush and quiet. Limited palette of deep pine, leaf green, sage, butter yellow, tangerine orange, cream and very pale mint sky. Important composition: the whole left third is almost empty light pale mint sky (#eaf3e9), low foothills only just at bottom. Landscape rises toward right. Shed at 65% x, fruit tree at 85% x. Grass continues to lower edge. Borderless full-bleed landscape image only. No writing, letters, people, labels, frames, logos, typography or interface. Extremely wide horizontal format.
