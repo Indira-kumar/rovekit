@@ -141,8 +141,19 @@
   min-height: 34px;
 }
 .share-excerpt {
-  color: var(--muted);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   font-size: 14px;
+}
+.share-excerpt span {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.share-excerpt:focus-visible,
+.share-excerpt:hover {
+  color: var(--brand);
 }
 .report-table .text-button {
   text-align: left;

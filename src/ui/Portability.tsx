@@ -70,14 +70,17 @@ function Sharing({
   onApprove,
   onAction,
 }: { row: ReportRow } & Pick<Props, 'onAction' | 'onApprove'>) {
-  if (row.selectable && (row.kind === 'document' || row.kind === 'conversation') && !row.included) {
+  if (row.selectable && (row.kind === 'document' || row.kind === 'conversation')) {
     return (
       <button
-        className="share-excerpt"
-        onClick={() => onAction(row)}
-        aria-label={`Review excerpt for ${row.label}`}
+        className={row.included ? 'share-excerpt approved' : 'share-excerpt muted'}
+        onClick={() => (row.included ? onApprove(row) : onAction(row))}
+        aria-label={
+          row.included ? `Remove excerpt from ${row.label}` : `Review excerpt for ${row.label}`
+        }
       >
         {row.handoff}
+        {row.included && <span>Remove</span>}
       </button>
     )
   }
