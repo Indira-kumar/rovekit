@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type fixture from '../fixtures/valid-v1.json'
+import { parseSnapshot, serializeSnapshot } from '../src/core/backup'
 import { decodeOriginal, makeOriginal } from '../src/core/bytes'
-import { MAX_DOCUMENT, type Snapshot } from '../src/core/model'
+import {
+  MAX_DOCUMENT,
+  MAX_SNAPSHOT,
+  type Conversation,
+  type Snapshot,
+  type Workspace,
+} from '../src/core/model'
 
 const valid = readFileSync(new URL('../fixtures/valid-v1.json', import.meta.url), 'utf8')
 const broken = readFileSync(new URL('../fixtures/broken-v1.json', import.meta.url), 'utf8')
@@ -61,5 +69,206 @@ describe('portable originals', () => {
     ['????', 1],
   ])('rejects noncanonical base64 or damaged length %j, %i', (base64, size) => {
     expect(() => decodeOriginal({ base64, size, sha256: '' })).toThrow(/size|base64/i)
+  })
+})
+
+// This fixture-only adapter lets us test the portable boundary without an importer.
+type SampleConversation = (typeof fixture.workspace.conversations)[number]
+
+function parse(input: unknown): Conversation {
+  const raw = input as SampleConversation
+  return {
+    id: raw.uuid,
+    title: raw.name,
+    timestamp: raw.updated_at,
+    raw,
+    ambiguous: false,
+    warnings: [],
+    messages: raw.chat_messages.map((m) => ({
+      id: m.uuid,
+      parentId: m.parent_message_uuid,
+      sender: m.sender,
+      timestamp: m.created_at,
+      text: m.text,
+      files: m.attachments.map((a) => ({
+        name: a.file_name,
+        extractedText: a.extracted_content,
+        expectedSha256: 'sha256' in a && typeof a.sha256 === 'string' ? a.sha256 : null,
+      })),
+    })),
+  }
+}
+
+function changed(edit: (workspace: Workspace) => void): string {
+  const value = sample()
+  edit(value.workspace)
+  return JSON.stringify(value)
+}
+
+describe('v1 snapshot recovery', () => {
+  it('preserves selected raw content, portable IDs, missing documents and private fields', async () => {
+    const before = sample()
+    const raw = before.workspace.conversations[0]!
+    raw.extra = { unsupported: ['<img src="data:,test">', { nested: true }] }
+    const serialized = serializeSnapshot(before.workspace, before.snapshotAt)
+    expect(serialized).toBe(JSON.stringify(before))
+    const adapter = vi.fn(parse)
+    const restored = await parseSnapshot(serialized, adapter)
+    expect(adapter).toHaveBeenCalledExactlyOnceWith(raw)
+    expect(restored).toEqual(before)
+    expect(restored.workspace.documents[1]!.original).toBeNull()
+    const again = JSON.parse(serializeSnapshot(restored.workspace))
+    expect(new Date(again.snapshotAt).toISOString()).toBe(again.snapshotAt)
+    expect({ ...again, snapshotAt: before.snapshotAt }).toEqual(before)
+  })
+
+  it.each(['unknown', 'equal', 'different'])(
+    'restores supplied bytes with %s source digest',
+    async (kind) => {
+      const replacement = await makeOriginal(new TextEncoder().encode('station,km\nOak,2\n'))
+      const value = sample()
+      const doc = value.workspace.documents[1]!
+      doc.original = replacement
+      if (kind !== 'unknown') {
+        doc.expectedSha256 = kind === 'equal' ? replacement.sha256 : '1'.repeat(64)
+        const raw = value.workspace.conversations[0] as SampleConversation
+        Object.assign(raw.chat_messages[2]!.attachments[0]!, { sha256: doc.expectedSha256 })
+      }
+      const restored = await parseSnapshot(
+        serializeSnapshot(value.workspace, value.snapshotAt),
+        parse,
+      )
+      expect(restored).toEqual(value)
+      const [guide, waypoints] = restored.workspace.documents
+      expect(Buffer.from(decodeOriginal(guide!.original!)).toString()).toBe(
+        'Take a count every hour.\n',
+      )
+      expect(Buffer.from(decodeOriginal(waypoints!.original!)).toString()).toBe(
+        'station,km\nOak,2\n',
+      )
+    },
+  )
+
+  it('restores a workspace with manual records and no conversations', async () => {
+    const json = changed((w) => {
+      w.conversations = []
+      w.documents = []
+      w.decisions = [{ id: 'manual', source: null, supersededBy: null, text: 'Take a walk.' }]
+      w.gaps = [{ id: 'weather', documentId: null, text: 'Check the forecast.' }]
+      w.instructions = w.state = w.goal = w.nextTask = ''
+    })
+    const adapter = vi.fn(parse)
+    expect(await parseSnapshot(json, adapter)).toEqual(JSON.parse(json))
+    expect(adapter).not.toHaveBeenCalled()
+  })
+
+  it('checks a long supersession chain without recursive calls', async () => {
+    const json = changed((w) => {
+      w.decisions = Array.from({ length: 15_000 }, (_, i) => ({
+        id: String(i),
+        text: 'Choice',
+        source: null,
+        supersededBy: i === 14_999 ? null : String(i + 1),
+      }))
+    })
+    expect((await parseSnapshot(json, parse)).workspace.decisions).toHaveLength(15_000)
+  })
+
+  it('honors the full 25 MiB restore limit in UTF-8 and measures before parsing', async () => {
+    const snapshot = sample()
+    const { workspace, snapshotAt } = snapshot
+    workspace.state = 'é'
+    const remaining = MAX_SNAPSHOT - Buffer.byteLength(JSON.stringify(snapshot))
+    workspace.state += 'x'.repeat(remaining)
+    const full = serializeSnapshot(workspace, snapshotAt)
+    expect(Buffer.byteLength(full)).toBe(MAX_SNAPSHOT)
+    expect((await parseSnapshot(full, parse)).workspace.state.length).toBe(remaining + 1)
+    workspace.state += 'x'
+    expect(() => serializeSnapshot(workspace, snapshotAt)).toThrow(/25 MiB/)
+    const adapter = vi.fn(parse)
+    await expect(parseSnapshot(full + '!', adapter)).rejects.toThrow(/25 MiB/)
+    expect(adapter).not.toHaveBeenCalled()
+  })
+})
+
+describe('invalid backups', () => {
+  it('rejects damaged bytes, invalid JSON and unsupported versions without disclosing input', async () => {
+    await expect(parseSnapshot(broken, parse)).rejects.toThrow(
+      /documents\[0\].*SHA-256 digest mismatch/,
+    )
+    await expect(parseSnapshot('{"PRIVATE_bad":', parse)).rejects.toThrow(/^Invalid JSON\.[^_]+$/)
+    await expect(parseSnapshot('{"version":2}', parse)).rejects.toThrow(/unsupported.*version/i)
+    await expect(
+      parseSnapshot(valid, () => {
+        throw new Error('PRIVATE_text')
+      }),
+    ).rejects.toThrow(/^Invalid backup at conversations\[0\]\.[^_]+$/)
+  })
+
+  it.each([
+    '2025-02-29T00:00:00.000Z',
+    '2026-02-30T00:00:00Z',
+    '2026-01-01T24:00:00Z',
+    'yesterday',
+    '',
+  ])('checks snapshotAt %j', async (snapshotAt) => {
+    await expect(parseSnapshot(JSON.stringify({ ...sample(), snapshotAt }), parse)).rejects.toThrow(
+      /snapshotAt/,
+    )
+  })
+
+  it.each(['decisions', 'notes', 'documents', 'gaps', 'dependencies', 'conversations'] as const)(
+    'rejects duplicate IDs in %s',
+    async (key) => {
+      const json = changed((w) => {
+        Object.assign(w, { [key]: [...w[key], w[key][0]] })
+      })
+      await expect(parseSnapshot(json, parse)).rejects.toThrow(/duplicate/i)
+    },
+  )
+
+  it.each<[string, (w: Workspace) => void, RegExp]>([
+    ['a blank ID', (w) => (w.id = '   '), /workspace.id/],
+    ['missing fields', (w) => Reflect.deleteProperty(w, 'instructions'), /instructions/],
+    ['a local storage key', (w) => Object.assign(w, { localKey: 'private' }), /unexpected field/i],
+    ['a wrong collection type', (w) => Object.assign(w, { notes: {} }), /notes/],
+    ['an invalid conversation', (w) => (w.conversations = [{}]), /conversations/],
+    ['a missing message', (w) => (w.decisions[0]!.source!.messageId = 'unknown'), /message/],
+    [
+      'a missing conversation',
+      (w) => (w.decisions[0]!.source!.conversationId = 'unknown'),
+      /conversation/,
+    ],
+    ['an invalid source', (w) => Object.assign(w.decisions[0]!.source!, { index: 1 }), /source/],
+    ['a self link', (w) => (w.decisions[0]!.supersededBy = 'send'), /cycle/],
+    ['a supersession cycle', (w) => (w.decisions[1]!.supersededBy = 'send'), /cycle/],
+    ['a dangling decision', (w) => (w.decisions[0]!.supersededBy = 'unknown'), /unknown decision/],
+    ['a dangling gap', (w) => (w.gaps[0]!.documentId = 'unknown'), /unknown document/],
+    ['a dangling reference', (w) => (w.documents[1]!.reference!.messageId = 'unknown'), /missing/],
+    ['a negative file index', (w) => (w.documents[1]!.reference!.index = -1), /index/],
+    ['a fractional index', (w) => (w.documents[1]!.reference!.index = 0.5), /index/],
+    ['a missing file index', (w) => (w.documents[1]!.reference!.index = 1), /index/],
+    [
+      'a reused file index',
+      (w) => w.documents.push({ ...w.documents[1]!, id: 'duplicate' }),
+      /already linked/,
+    ],
+    ['an untracked reference', (w) => w.documents.pop(), /no document record/],
+    ['a renamed reference', (w) => (w.documents[1]!.name = 'other'), /source/],
+    ['changed extracted text', (w) => (w.documents[1]!.extractedText = ''), /source/],
+    ['a forged source hash', (w) => (w.documents[1]!.expectedSha256 = '0'.repeat(64)), /source/],
+    ['a missing attachment', (w) => (w.documents[0]!.original = null), /attachment/],
+    [
+      'a standalone expected hash',
+      (w) => (w.documents[0]!.expectedSha256 = '0'.repeat(64)),
+      /attachment/,
+    ],
+    ['standalone extracted text', (w) => (w.documents[0]!.extractedText = 'other'), /attachment/],
+    ['an oversized original', (w) => (w.documents[0]!.original!.size = MAX_DOCUMENT + 1), /5 MiB/],
+    ['a false size', (w) => w.documents[0]!.original!.size++, /size/],
+    ['a malformed digest', (w) => (w.documents[0]!.original!.sha256 = 'xx'), /SHA-256/],
+    ['malformed bytes', (w) => (w.documents[0]!.original!.base64 = '!'.repeat(36)), /base64/],
+  ])('rejects %s', async (_reason, edit, expected) => {
+    await expect(parseSnapshot(changed(edit), parse)).rejects.toThrow(expected)
   })
 })
