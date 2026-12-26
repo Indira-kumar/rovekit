@@ -9,13 +9,13 @@ import {
   MessagesSquare,
   TriangleAlert,
 } from 'lucide-react'
-import type { LocalWorkspace } from '../browser/storage'
+import { requireCurrent, type LocalWorkspace } from '../browser/storage'
 import { claude } from '../core/claude'
 import { renderMarkdown } from '../core/markdown'
 import type { Conversation, Decision, DocumentRecord, Source } from '../core/model'
 import { buildReport, type ReportRow } from '../core/report'
 import { BackupDialog } from './BackupDialog'
-import { dateTime, Dialog, plural } from './common'
+import { dateTime, Dialog, errorMessage, plural } from './common'
 import { ConversationExcerpt, Conversations, DecisionSource } from './Conversations'
 import { DocumentDialog } from './DocumentDialog'
 import { EditDialog, type Edit, type EditTarget, type Save } from './EditDialog'
@@ -24,6 +24,7 @@ import { Overview } from './Overview'
 import { BriefDialog, Portability, type Destination } from './Portability'
 
 type Modal =
+  | { kind: 'outdated'; reason: string }
   | { kind: 'edit'; target: EditTarget }
   | { kind: 'source'; decision: Decision }
   | { kind: 'file'; doc?: DocumentRecord; row?: ReportRow }
@@ -83,6 +84,22 @@ export function WorkspaceView({
       notify(`${message} Changed items need fresh approval.`)
     }
     close()
+  }
+
+  async function ensureCurrent() {
+    try {
+      await requireCurrent(entry)
+      return true
+    } catch (error) {
+      setSelection(new Map())
+      setDraft(null)
+      setModal({ kind: 'outdated', reason: errorMessage(error) })
+      return false
+    }
+  }
+
+  async function openExport(kind: 'backup' | 'preview') {
+    if (await ensureCurrent()) setModal({ kind })
   }
 
   function inspect(row: ReportRow) {
@@ -151,7 +168,7 @@ export function WorkspaceView({
           )}
         </div>
         <div className="button-row">
-          <button className="button" onClick={() => setModal({ kind: 'backup' })}>
+          <button className="button" onClick={() => void openExport('backup')}>
             <Archive /> Back up workspace
           </button>
           {tab !== 'report' && (
@@ -206,7 +223,7 @@ export function WorkspaceView({
           edit={edit}
           onAction={inspect}
           onApprove={approve}
-          onPreview={() => setModal({ kind: 'preview' })}
+          onPreview={() => void openExport('preview')}
           edited={draft !== null}
           {...target}
         />
@@ -243,15 +260,32 @@ export function WorkspaceView({
       {modal?.kind === 'import' && (
         <ImportDialog current={workspace} onSave={save} onClose={close} />
       )}
-      {modal?.kind === 'backup' && <BackupDialog workspace={workspace} onClose={close} />}
+      {modal?.kind === 'backup' && (
+        <BackupDialog ensureCurrent={ensureCurrent} workspace={workspace} onClose={close} />
+      )}
       {modal?.kind === 'preview' && (
         <BriefDialog
+          ensureCurrent={ensureCurrent}
           generated={renderMarkdown(workspace, chats, selection)}
           draft={draft}
           onEdit={setDraft}
           onClose={close}
           {...target}
         />
+      )}
+      {modal?.kind === 'outdated' && (
+        <Dialog title="Reopen before exporting" onClose={close}>
+          <div className="dialog-body stack">
+            <p role="alert">{modal.reason}</p>
+            <p>
+              Your brief selections were cleared. Reload and review the latest version before
+              sharing or backing it up.
+            </p>
+            <button className="button primary" onClick={() => window.location.reload()}>
+              Reload workspace
+            </button>
+          </div>
+        </Dialog>
       )}
       {modal?.kind === 'memory' && (
         <Dialog title="Provider-native memory" onClose={close}>

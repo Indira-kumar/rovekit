@@ -7,16 +7,19 @@ import { Actions, Dialog, plural, Problem, useAction } from './common'
 
 export function BackupDialog({
   workspace,
+  ensureCurrent,
   onClose,
 }: {
   workspace: Workspace
+  ensureCurrent: () => Promise<boolean>
   onClose: () => void
 }) {
   const { conversations, available, missing } = counts(workspace)
   const { run, error, busy } = useAction()
 
   function save() {
-    void run(() => {
+    void run(async () => {
+      if (!(await ensureCurrent())) return
       const timestamp = new Date().toISOString()
       const json = serializeSnapshot(workspace, timestamp)
       download(

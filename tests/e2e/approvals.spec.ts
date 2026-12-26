@@ -51,3 +51,55 @@ test('a pending edit cannot be dismissed to change approvals underneath the save
   await button(page, 'Preview brief').click()
   await expect(dialog.getByLabel('Outgoing Markdown')).not.toHaveValue(/revised unapproved/)
 })
+
+for (const step of ['preview', 'copy', 'download', 'open backup', 'save backup'] as const) {
+  test(`a superseding edit in a second tab blocks stale ${step}`, async ({ page, context }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async () => {
+            Reflect.set(window, 'didCopy', true)
+          },
+        },
+      })
+    })
+    let downloaded = false
+    page.on('download', () => {
+      downloaded = true
+    })
+    await openExample(page)
+    await button(page, 'Portability report').click()
+    await page.getByRole('checkbox', { name: 'Include Current decision' }).check()
+    if (step === 'save backup') await button(page, 'Back up workspace').click()
+    if (step === 'copy' || step === 'download') {
+      await button(page, 'Preview brief').click()
+      await expect(page.getByLabel('Outgoing Markdown')).toHaveValue(/SQLite/)
+    }
+    const other = await context.newPage()
+    await other.goto(page.url())
+    await button(other, 'Add decision').click()
+    await other
+      .getByRole('textbox', { name: 'Decision' })
+      .fill('Use an in-memory prototype instead.')
+    await other.getByLabel('Replaces an earlier decision').selectOption({ index: 1 })
+    await button(other, 'Save changes').click()
+    await expect(other.getByRole('dialog')).toHaveCount(0)
+    const action = {
+      preview: 'Preview brief',
+      copy: 'Copy for ChatGPT',
+      download: 'Download Markdown',
+      'open backup': 'Back up workspace',
+      'save backup': 'Download private backup',
+    }
+    await button(page, action[step]).click()
+    await expect(page.getByRole('dialog')).toContainText('changed in another tab', {
+      timeout: 1500,
+    })
+    expect(downloaded).toBe(false)
+    expect(await page.evaluate(() => Reflect.get(window, 'didCopy'))).toBeUndefined()
+    await button(page, 'Reload workspace').click()
+    await expect(page.getByText('Use an in-memory prototype instead.')).toBeVisible()
+    await button(page, 'Continue elsewhere').click()
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  })
+}

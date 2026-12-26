@@ -19,7 +19,7 @@ export interface LocalWorkspace {
 }
 
 const UNAVAILABLE = 'Browser storage is unavailable. Allow site storage and reopen RoveKit.'
-const CHANGED = 'This workspace changed in another tab. Reopen it from Workspaces before saving.'
+const CHANGED = 'This workspace changed in another tab. Reopen it to use the latest version.'
 const FULL = 'Browser storage is full. Back up existing workspaces, free local space and try again.'
 
 function storageError(error?: DOMException | null) {
@@ -67,6 +67,24 @@ export async function loadWorkspace(key: string): Promise<LocalWorkspace> {
         } else {
           resolve({ entry: entry.result, workspace: workspace.result })
         }
+      }
+    })
+  } finally {
+    db.close()
+  }
+}
+
+// Check just the summary before exporting. Another tab may have edited or
+// deleted this copy while a draft or an export dialog was open.
+export async function requireCurrent(entry: Entry): Promise<void> {
+  const db = await open()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction('entries').objectStore('entries').get(entry.key)
+      request.onerror = () => reject(storageError(request.error))
+      request.onsuccess = () => {
+        if (request.result?.revision === entry.revision) resolve()
+        else reject(new Error(CHANGED))
       }
     })
   } finally {

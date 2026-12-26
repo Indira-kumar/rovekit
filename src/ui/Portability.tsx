@@ -199,12 +199,14 @@ export function Portability({
 
 export function BriefDialog({
   generated,
+  ensureCurrent,
   draft,
   onEdit,
   onClose,
   ...target
 }: {
   generated: string
+  ensureCurrent: () => Promise<boolean>
   draft: string | null
   onEdit: (text: string | null) => void
   onClose: () => void
@@ -214,6 +216,19 @@ export function BriefDialog({
   const [error, setError] = useState('')
   const text = draft ?? generated
   const codex = target.destination === 'Codex'
+
+  const [sending, setSending] = useState(false)
+
+  async function send(action: 'copy' | 'download') {
+    setSending(true)
+    try {
+      if (!(await ensureCurrent()) || !preview.current) return
+      if (action === 'copy') await copy()
+      else download('handoff.md', text, 'text/markdown;charset=utf-8')
+    } finally {
+      setSending(false)
+    }
+  }
 
   async function copy() {
     setError('')
@@ -233,8 +248,8 @@ export function BriefDialog({
     <button
       type="button"
       className={codex ? 'button' : 'button primary'}
-      disabled={!text.trim()}
-      onClick={() => void copy()}
+      disabled={sending || !text.trim()}
+      onClick={() => void send('copy')}
     >
       <Copy />{' '}
       {codex
@@ -248,8 +263,8 @@ export function BriefDialog({
     <button
       type="button"
       className={codex ? 'button primary' : 'button'}
-      disabled={!text.trim()}
-      onClick={() => download('handoff.md', text, 'text/markdown;charset=utf-8')}
+      disabled={sending || !text.trim()}
+      onClick={() => void send('download')}
     >
       <Download /> {codex ? 'Download for Codex' : 'Download Markdown'}
     </button>
@@ -270,6 +285,7 @@ export function BriefDialog({
             <textarea
               ref={preview}
               className="brief"
+              readOnly={sending}
               value={text}
               rows={13}
               spellCheck={false}
