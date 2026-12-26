@@ -5,15 +5,15 @@
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "node": "^22.14.0 || >=24"
+    "node": "^22.14.0 || ^24.0.0 || >=26"
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
