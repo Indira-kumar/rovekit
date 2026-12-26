@@ -60,7 +60,7 @@ test('upgrades stale library counts before opening or editing a workspace', asyn
 
   // Seed the previous local database before the application first opens it.
   await page.route('**/seed', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><html></html>' }),
   )
   await page.goto('/seed')
   await page.evaluate(
