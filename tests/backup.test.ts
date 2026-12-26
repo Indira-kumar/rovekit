@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import Ajv from 'ajv'
 import { describe, expect, it, vi } from 'vitest'
 import type fixture from '../fixtures/valid-v1.json'
+import schema from '../schema/workspace-v1.schema.json'
 import { parseSnapshot, serializeSnapshot } from '../src/core/backup'
 import { decodeOriginal, makeOriginal } from '../src/core/bytes'
 import {
@@ -18,6 +20,39 @@ const broken = readFileSync(new URL('../fixtures/broken-v1.json', import.meta.ur
 function sample(json = valid): Snapshot {
   return JSON.parse(json)
 }
+
+const matchesSchema = new Ajv({ strict: true }).compile(schema)
+
+describe('published v1 schema', () => {
+  it('accepts both fixtures structurally, including the one with a stale digest', () => {
+    expect(matchesSchema(sample())).toBe(true)
+    expect(matchesSchema(sample(broken))).toBe(true)
+  })
+
+  it('accepts an original at the limit without excessive regex recursion', async () => {
+    const snapshot = sample()
+    snapshot.workspace.documents[0]!.original = await makeOriginal(new Uint8Array(MAX_DOCUMENT))
+    expect(matchesSchema(snapshot)).toBe(true)
+  })
+
+  it.each<[string, (w: Workspace) => void]>([
+    ['an unexpected local field', (w) => Object.assign(w, { localId: 'no' })],
+    ['a missing field', (w) => Reflect.deleteProperty(w, 'notes')],
+    ['a blank ID', (w) => (w.decisions[0]!.id = ' ')],
+    ['an invalid reference', (w) => (w.documents[1]!.reference!.index = -1)],
+    ['incomplete source IDs', (w) => Reflect.deleteProperty(w.decisions[1]!.source!, 'messageId')],
+    ['absent standalone bytes', (w) => (w.documents[0]!.original = null)],
+    ['standalone extracted text', (w) => (w.documents[0]!.extractedText = 'x')],
+    ['a standalone source digest', (w) => (w.documents[0]!.expectedSha256 = 'a'.repeat(64))],
+    ['a bad digest', (w) => (w.documents[0]!.original!.sha256 = 'abc')],
+    ['a bad alphabet', (w) => (w.documents[0]!.original!.base64 = '--')],
+    ['oversized bytes', (w) => (w.documents[0]!.original!.size = MAX_DOCUMENT + 1)],
+  ])('rejects %s in the schema and the app', async (_reason, edit) => {
+    const json = changed(edit)
+    expect(matchesSchema(JSON.parse(json))).toBe(false)
+    await expect(parseSnapshot(json, parse)).rejects.toThrow()
+  })
+})
 
 describe('portable originals', () => {
   it('reproduces the fixture and detects the single changed byte independently', async () => {

@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:rovekit:workspace:v1",
+  "title": "RoveKit private workspace backup v1",
+  "description": "One unencrypted workspace. Also check the UTF-8 byte limit, source records, links and document integrity as described in docs/format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "snapshotAt", "workspace"],
+  "properties": {
+    "version": { "const": 1 },
+    "snapshotAt": {
+      "type": "string",
+      "description": "UTC time of this snapshot, with optional fractional seconds.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,3})?Z$"
+    },
+    "workspace": { "$ref": "#/definitions/workspace" }
+  },
+  "definitions": {
+    "nonblank": { "type": "string", "pattern": "\\S" },
+    "optionalId": { "anyOf": [{ "$ref": "#/definitions/nonblank" }, { "type": "null" }] },
+    "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationId", "messageId"],
+      "properties": {
+        "conversationId": { "$ref": "#/definitions/nonblank" },
+        "messageId": { "$ref": "#/definitions/nonblank" }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationId", "messageId", "index"],
+      "properties": {
+        "conversationId": { "$ref": "#/definitions/nonblank" },
+        "messageId": { "$ref": "#/definitions/nonblank" },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Zero-based position in the source adapter's message.files list."
+        }
+      }
+    },
+    "original": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base64", "size", "sha256"],
+      "properties": {
+        "base64": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 6990508,
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+          "description": "Decode strictly and re-encode to verify canonical RFC 4648 padding."
+        },
+        "size": { "type": "integer", "minimum": 0, "maximum": 5242880 },
+        "sha256": { "$ref": "#/definitions/digest" }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "extractedText", "expectedSha256", "reference", "original"],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "name": { "$ref": "#/definitions/nonblank" },
+        "extractedText": { "type": "string" },
+        "expectedSha256": { "anyOf": [{ "$ref": "#/definitions/digest" }, { "type": "null" }] },
+        "reference": { "anyOf": [{ "$ref": "#/definitions/reference" }, { "type": "null" }] },
+        "original": { "anyOf": [{ "$ref": "#/definitions/original" }, { "type": "null" }] }
+      },
+      "if": { "properties": { "reference": { "type": "null" } } },
+      "then": {
+        "properties": {
+          "original": { "$ref": "#/definitions/original" },
+          "expectedSha256": { "type": "null" },
+          "extractedText": { "const": "" }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "source", "supersededBy"],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "text": { "$ref": "#/definitions/nonblank" },
+        "source": { "anyOf": [{ "$ref": "#/definitions/source" }, { "type": "null" }] },
+        "supersededBy": { "$ref": "#/definitions/optionalId" }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "text": { "$ref": "#/definitions/nonblank" }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "documentId"],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "text": { "$ref": "#/definitions/nonblank" },
+        "documentId": { "$ref": "#/definitions/optionalId" }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "instructions"],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "name": { "$ref": "#/definitions/nonblank" },
+        "instructions": { "type": "string" }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "goal",
+        "instructions",
+        "state",
+        "nextTask",
+        "conversations",
+        "decisions",
+        "documents",
+        "notes",
+        "gaps",
+        "dependencies"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/nonblank" },
+        "title": { "$ref": "#/definitions/nonblank" },
+        "goal": { "type": "string" },
+        "instructions": { "type": "string" },
+        "state": { "type": "string" },
+        "nextTask": { "type": "string" },
+        "conversations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "A selected raw conversation. The source adapter validates its provider-specific fields. Keep unknown fields intact."
+          }
+        },
+        "decisions": { "type": "array", "items": { "$ref": "#/definitions/decision" } },
+        "documents": { "type": "array", "items": { "$ref": "#/definitions/document" } },
+        "notes": { "type": "array", "items": { "$ref": "#/definitions/note" } },
+        "gaps": { "type": "array", "items": { "$ref": "#/definitions/gap" } },
+        "dependencies": { "type": "array", "items": { "$ref": "#/definitions/dependency" } }
+      }
+    }
+  }
+}
