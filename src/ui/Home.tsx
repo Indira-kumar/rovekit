@@ -59,7 +59,7 @@ function Summary({
             </span>
             <span className={counts.missing ? 'warning-text' : ''}>
               {counts.missing > 0 && <TriangleAlert />}
-              {counts.missing} missing
+              {counts.missing} missing {counts.missing === 1 ? 'original' : 'originals'}
             </span>
             <span>
               <Waypoints />

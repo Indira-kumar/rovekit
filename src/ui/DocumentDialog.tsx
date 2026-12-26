@@ -65,7 +65,7 @@ export function DocumentDialog({ workspace, doc, example, onClose, onSave, onExc
                 {doc.reference && !matches && (
                   <p>
                     {doc.expectedSha256
-                      ? 'The supplied bytes differ from the recorded digest.'
+                      ? 'The supplied bytes differ from the recorded digest. The original is still missing.'
                       : 'There was no prior digest to verify this as the original.'}
                   </p>
                 )}
@@ -138,7 +138,7 @@ export function DocumentDialog({ workspace, doc, example, onClose, onSave, onExc
                     {doc.expectedSha256 === file.original.sha256
                       ? 'Matches the recorded SHA-256 digest.'
                       : doc.expectedSha256
-                        ? 'The digest differs. The file will be marked as user supplied.'
+                        ? 'The digest differs. The file will be marked as user supplied and the original will remain missing.'
                         : 'No recorded digest. The file will be marked as user supplied.'}
                   </p>
                 )}

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { Decision, DocumentRecord, Workspace } from '../core/model'
 import { fileStatus } from '../core/report'
+import { needsOriginal } from '../core/workspace'
 import type { Edit } from './EditDialog'
 
 interface Props {
@@ -130,8 +131,10 @@ export function Documents({ workspace, onDocument }: Pick<Props, 'workspace' | '
           <FileText />
           <span>
             <strong>{file.name}</strong>
-            {!file.original ? (
-              <small className="warning-text">Original missing</small>
+            {needsOriginal(file) ? (
+              <small className="warning-text">
+                {file.original && 'User supplied · '}Original missing
+              </small>
             ) : (
               <small>{fileStatus(file).backup}</small>
             )}
@@ -176,7 +179,7 @@ function Gaps({ workspace, edit, onDocument }: Pick<Props, 'workspace' | 'edit' 
       </div>
       {workspace.gaps.map((gap) => {
         const file = workspace.documents.find((d) => d.id === gap.documentId)
-        const resolved = file?.original
+        const resolved = file && !needsOriginal(file)
         return (
           <button
             key={gap.id}

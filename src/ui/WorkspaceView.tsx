@@ -14,6 +14,7 @@ import { claude } from '../core/claude'
 import { renderMarkdown } from '../core/markdown'
 import type { Conversation, Decision, DocumentRecord, Source } from '../core/model'
 import { buildReport, type ReportRow } from '../core/report'
+import { needsOriginal } from '../core/workspace'
 import { BackupDialog } from './BackupDialog'
 import { dateTime, Dialog, errorMessage, plural } from './common'
 import { ConversationExcerpt, Conversations, DecisionSource } from './Conversations'
@@ -57,7 +58,7 @@ export function WorkspaceView({
     () => buildReport(workspace, chats, selection),
     [workspace, chats, selection],
   )
-  const missing = entry.counts.missing
+  const missing = workspace.documents.filter(needsOriginal)
 
   // Opening or dismissing a dialog, switching tabs and revising a selection
   // all supersede any pending export check, including a late error.
@@ -137,7 +138,7 @@ export function WorkspaceView({
       case 'gap': {
         const gap = workspace.gaps.find((g) => g.id === id)!
         const doc = workspace.documents.find((d) => d.id === gap.documentId)
-        if (doc?.original) setModal({ kind: 'file', doc })
+        if (doc && !needsOriginal(doc)) setModal({ kind: 'file', doc })
         else edit({ kind, id })
         break
       }
@@ -169,14 +170,12 @@ export function WorkspaceView({
       <div className="page-heading">
         <div className="title-group">
           <h1 tabIndex={-1}>{workspace.title}</h1>
-          {missing ? (
+          {missing.length ? (
             <button
               className="badge attention"
-              onClick={() =>
-                setModal({ kind: 'file', doc: workspace.documents.find((d) => !d.original) })
-              }
+              onClick={() => setModal({ kind: 'file', doc: missing[0] })}
             >
-              <TriangleAlert /> {plural(missing, 'file')} missing · Locate
+              <TriangleAlert /> {plural(missing.length, 'file')} missing · Locate
             </button>
           ) : (
             <span className="badge good">

@@ -83,7 +83,9 @@ only while the workspace is open. RoveKit cannot install history, memory or tool
   The picker flags duplicates and conflicting revisions within the current workspace.
 - **Attach** files up to **5 MiB each**. A reference or an extract cannot prove
   which bytes were uploaded. A supplied file can match an original only if a
-  previously recorded SHA-256 digest matches. Digests cannot authenticate authors.
+  previously recorded SHA-256 digest matches. A mismatch keeps the original
+  listed as missing and its gap open. The replacement stays available in the
+  backup. Digests cannot authenticate authors.
 - **Save and restore** snapshots up to **25 MiB**, including base64 overhead.
   Each change must fit before it is saved. Keep private backups outside the
   project. Clearing site data, storage eviction or ending a private session can

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Conversation, Workspace } from '../src/core/model'
 import { buildReport } from '../src/core/report'
+import { counts } from '../src/core/workspace'
 
 const raw = { uuid: 'chat', account: 'ACCOUNT_192' }
 const source = { conversationId: 'chat', messageId: 'message' }
@@ -151,12 +152,12 @@ test('selectable excerpts do not imply transfer of a conversation or a file', ()
 })
 
 test.each([
-  [null, 'User supplied'],
-  ['0'.repeat(64), 'User supplied'],
-  [original.sha256, 'Digest match'],
+  [null, 'User supplied', false],
+  ['0'.repeat(64), 'User supplied', true],
+  [original.sha256, 'Digest match', false],
 ] as const)(
   'recalculates a reconnected file and its gap with prior digest %s',
-  (expectedSha256, backup) => {
+  (expectedSha256, backup, missing) => {
     const selection = new Map([['gap:inventory', '']])
     const before = buildReport(workspace, [chat], selection)
     const reconnected = { ...workspace, documents: [{ ...plots, original, expectedSha256 }] }
@@ -167,14 +168,15 @@ test.each([
     })
     expect(after.find((row) => row.kind === 'document')).toMatchObject({
       backup,
-      handoff: 'Excluded',
+      handoff: missing ? 'Original missing' : 'Excluded',
       action: 'Review a text excerpt',
     })
     expect(after.find((row) => row.kind === 'gap')).toMatchObject({
-      selectable: false,
-      included: false,
+      selectable: missing,
+      included: missing,
       backup: 'Preserved',
     })
-    expect(JSON.stringify(after)).not.toContain('Plot inventory missing.')
+    expect(JSON.stringify(after).includes('Plot inventory missing.')).toBe(missing)
+    expect(counts(reconnected)).toMatchObject({ available: 1, missing: missing ? 1 : 0 })
   },
 )

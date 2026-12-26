@@ -1,4 +1,5 @@
 import type { Conversation, DocumentRecord, Workspace } from './model'
+import { needsOriginal } from './workspace'
 
 // Text areas use LF and UTF-8 downloads replace isolated UTF-16 surrogates.
 // Normalize only the handoff view so both selection and output agree with it.
@@ -154,7 +155,7 @@ export function buildReport(
       label: file.name,
       detail: hasText ? 'Extracted text available' : 'No extracted text',
       ...fileStatus(file),
-      handoff: file.original ? 'Excluded' : 'Original missing',
+      handoff: needsOriginal(file) ? 'Original missing' : 'Excluded',
       action: !file.original
         ? 'Locate original'
         : hasText
@@ -165,7 +166,8 @@ export function buildReport(
   }
 
   for (const gap of workspace.gaps) {
-    const resolved = gap.documentId !== null && !!documents.get(gap.documentId)?.original
+    const linked = gap.documentId === null ? undefined : documents.get(gap.documentId)
+    const resolved = linked && !needsOriginal(linked)
     add({
       kind: 'gap',
       id: gap.id,

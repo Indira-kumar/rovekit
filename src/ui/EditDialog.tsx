@@ -3,6 +3,7 @@ import type { Source, Workspace } from '../core/model'
 import {
   addDecision,
   editDecision,
+  needsOriginal,
   type ProjectContext,
   saveDependency,
   saveGap,
@@ -25,7 +26,7 @@ function otherDecisions(workspace: Workspace, id?: string) {
 }
 
 function missingFiles(workspace: Workspace) {
-  return workspace.documents.filter((d) => !d.original)
+  return workspace.documents.filter(needsOriginal)
 }
 
 function apply(workspace: Workspace, target: EditTarget, form: HTMLFormElement) {
@@ -229,7 +230,10 @@ function editor(workspace: Workspace, target: EditTarget) {
                     </option>
                   ))}
                 </select>
-                <small>Reconnecting the file resolves its gap and removes it from the brief.</small>
+                <small>
+                  Reconnecting removes this gap from the brief unless the file differs from a
+                  recorded digest.
+                </small>
               </label>
             )}
           </>

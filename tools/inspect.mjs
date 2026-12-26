@@ -93,16 +93,15 @@ function inspect(snapshot) {
   const active = activeDecisions(w.decisions)
   const available = []
   const gaps = []
-  const documents = new Map()
+  const missingById = new Map()
   for (const [i, doc] of w.documents.entries()) {
     const path = `documents[${i}]`
     check(
-      nonblank(doc?.id) && nonblank(doc.name) && !documents.has(doc.id),
+      nonblank(doc?.id) && nonblank(doc.name) && !missingById.has(doc.id),
       `Invalid or duplicate ${path}.`,
     )
     const { reference, original, expectedSha256 } = doc
     const name = display(doc.name)
-    documents.set(doc.id, original)
     if (reference === null) {
       check(
         original !== null && expectedSha256 === null && doc.extractedText === '',
@@ -122,13 +121,16 @@ function inspect(snapshot) {
         `Invalid expected digest at ${path}.`,
       )
     }
-    if (original === null) {
+    const missing =
+      original === null || (expectedSha256 !== null && expectedSha256 !== original?.sha256)
+    missingById.set(doc.id, missing)
+    if (missing) {
       const { conversationId, messageId, index } = reference
       gaps.push(
         `Missing original: ${name} (conversation ${display(conversationId)}, message ${display(messageId)}, file index ${index})`,
       )
-      continue
     }
+    if (original === null) continue
     verify(original, path)
     let status = 'attached'
     if (reference) {
@@ -144,11 +146,10 @@ function inspect(snapshot) {
   }
   for (const gap of w.gaps) {
     check(
-      nonblank(gap?.text) && (gap.documentId === null || documents.has(gap.documentId)),
+      nonblank(gap?.text) && (gap.documentId === null || missingById.has(gap.documentId)),
       'Invalid gap or missing document link.',
     )
-    if (gap.documentId === null || documents.get(gap.documentId) === null)
-      gaps.push(display(gap.text))
+    if (gap.documentId === null || missingById.get(gap.documentId)) gaps.push(display(gap.text))
   }
   return [
     'Project: ' + display(w.title),

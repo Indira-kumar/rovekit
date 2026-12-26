@@ -1,6 +1,6 @@
 import type { Workspace } from '../core/model'
 import { fileStatus } from '../core/report'
-import { counts } from '../core/workspace'
+import { counts, needsOriginal } from '../core/workspace'
 import { plural } from './common'
 
 export function BackupSummary({ workspace }: { workspace: Workspace }) {
@@ -29,7 +29,7 @@ export function BackupSummary({ workspace }: { workspace: Workspace }) {
       <li>
         {missing
           ? `Missing originals (${missing}) — ${workspace.documents
-              .filter((d) => !d.original)
+              .filter(needsOriginal)
               .map((d) => d.name)
               .join(', ')}`
           : 'No missing files'}

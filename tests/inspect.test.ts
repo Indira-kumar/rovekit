@@ -73,7 +73,7 @@ describe('standalone Node reader in a directory containing only the script and b
     ['unknown', 'user supplied, no source digest'],
     ['different', 'user supplied, source digest differs'],
     ['equal', 'matches recorded source digest'],
-  ])('reports a replacement with %s expected digest and hides its resolved gap', (kind, label) => {
+  ])('reports a replacement with %s expected digest and any remaining gap', (kind, label) => {
     const json = changed((w) => {
       const doc = w.documents[1]!
       const data = Buffer.from('station,km\nOak,2\n')
@@ -87,7 +87,12 @@ describe('standalone Node reader in a directory containing only the script and b
     expect(stdout).toContain('waypoints.csv')
     expect(stdout).toContain(label)
     expect(stdout).toContain('Check the forecast.')
-    expect(stdout).not.toMatch(/Use sample locations|Missing original/)
+    if (kind === 'different') {
+      expect(stdout).toContain('Missing original: waypoints.csv')
+      expect(stdout).toContain('Use sample locations')
+    } else {
+      expect(stdout).not.toMatch(/Use sample locations|Missing original/)
+    }
   })
 
   it('keeps controls in untrusted fields inert and on a single line', () => {

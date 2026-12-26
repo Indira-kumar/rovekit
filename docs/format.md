@@ -48,7 +48,10 @@ Local keys, parsed views and handoff selections stay outside the file.
    digest is absent or different. Only equality with a known source digest
    establishes a match. Digests detect damage and cannot authenticate an author.
 5. A gap's `documentId` is null or points to an existing document. Show standalone
-   gaps and gaps whose linked original is still missing.
+   gaps and gaps whose linked original is still missing. A replacement with a
+   different known digest counts as available bytes, while the original remains
+   missing and the linked gap stays open. A match or a replacement without a
+   prior digest closes the gap. Only a match verifies the original.
 
 ## Recovery with Node alone
 

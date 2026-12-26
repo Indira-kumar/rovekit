@@ -1,4 +1,4 @@
-import type { Decision, FileReference, Original, Source, Workspace } from './model'
+import type { Decision, DocumentRecord, FileReference, Original, Source, Workspace } from './model'
 
 export type ProjectContext = Pick<
   Workspace,
@@ -110,13 +110,20 @@ export function saveNote(workspace: Workspace, text: string, id?: string): Works
   }
 }
 
+// A replacement can be available for download while the original is still missing.
+export function needsOriginal(doc: DocumentRecord): boolean {
+  return (
+    !doc.original || (doc.expectedSha256 !== null && doc.original.sha256 !== doc.expectedSha256)
+  )
+}
+
 export function saveGap(
   workspace: Workspace,
   text: string,
   documentId: string | null,
   id?: string,
 ): Workspace {
-  if (documentId && !workspace.documents.some((d) => d.id === documentId && !d.original)) {
+  if (documentId && !workspace.documents.some((d) => d.id === documentId && needsOriginal(d))) {
     throw new Error('Choose a missing document.')
   }
   const gap = {
@@ -154,7 +161,7 @@ export function counts(workspace: Workspace) {
   return {
     conversations: workspace.conversations.length,
     available,
-    missing: workspace.documents.length - available,
+    missing: workspace.documents.filter(needsOriginal).length,
     active: workspace.decisions.filter((d) => !d.supersededBy).length,
   }
 }
