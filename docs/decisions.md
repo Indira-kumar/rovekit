@@ -41,6 +41,10 @@ A summary store keeps the library quick to open. A single revision-checked
 transaction updates the summary and full workspace together. The trade-off
 is that clearing site storage can lose work, so downloads are essential.
 
+Local database versions are independent of portable backup versions. IndexedDB
+v2 refreshes missing-original counts once, reading one workspace at a time.
+It preserves workspace contents, revisions and activity dates. Backups remain v1.
+
 Strict TypeScript helps developers, while runtime checks protect the file
 boundary. The app validates the small format directly, including reference
 graphs and digests. Tests also check the published JSON Schema with Ajv.

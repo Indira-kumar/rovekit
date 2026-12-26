@@ -26,16 +26,46 @@ function storageError(error?: DOMException | null) {
   return new Error(error?.name === 'QuotaExceededError' ? FULL : UNAVAILABLE)
 }
 
+// Local v1 summaries counted every replacement as resolving its original.
+// Read one workspace at a time and update only stale summaries in the upgrade.
+function refreshMissingCounts(tx: IDBTransaction) {
+  const entries = tx.objectStore('entries').openCursor()
+  const workspaces = tx.objectStore('workspaces')
+  entries.onsuccess = () => {
+    const cursor = entries.result
+    if (!cursor) return
+    const entry: Entry = cursor.value
+    if (!entry.counts.available) return cursor.continue()
+    const request = workspaces.get(entry.key)
+    request.onsuccess = () => {
+      const workspace: Workspace | undefined = request.result
+      if (workspace) {
+        const current = counts(workspace)
+        if (entry.counts.missing !== current.missing) cursor.update({ ...entry, counts: current })
+      }
+      cursor.continue()
+    }
+  }
+}
+
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('rovekit', 1)
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('entries', { keyPath: 'key' })
-      request.result.createObjectStore('workspaces')
+    const request = indexedDB.open('rovekit', 2)
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (oldVersion === 0) {
+        request.result.createObjectStore('entries', { keyPath: 'key' })
+        request.result.createObjectStore('workspaces')
+      } else if (oldVersion === 1) {
+        refreshMissingCounts(request.transaction!)
+      }
     }
     request.onerror = () => reject(storageError(request.error))
-    request.onblocked = () => reject(new Error('Close other RoveKit tabs and try again.'))
     request.onsuccess = () => resolve(request.result)
+    request.onblocked = () => {
+      // The upgrade can still finish after the caller has left.
+      request.onsuccess = () => request.result.close()
+      reject(new Error('Close other RoveKit tabs and try again.'))
+    }
   })
 }
 

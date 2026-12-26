@@ -51,6 +51,54 @@ test('broken or oversized inputs leave existing data unchanged and allow retry',
   ).toBe(true)
 })
 
+test('upgrades stale library counts before opening or editing a workspace', async ({ page }) => {
+  const { workspace, snapshotAt } = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  const digest = 'a'.repeat(64)
+  workspace.conversations[0].chat_messages[2].attachments[0].sha256 = digest
+  workspace.documents[1].expectedSha256 = digest
+  workspace.documents[1].original = workspace.documents[0].original
+
+  // Seed the previous local database before the application first opens it.
+  await page.route('**/seed', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+  )
+  await page.goto('/seed')
+  await page.evaluate(
+    ({ workspace, snapshotAt }) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('rovekit', 1)
+        request.onerror = () => reject(request.error)
+        request.onupgradeneeded = () => {
+          const entries = request.result.createObjectStore('entries', { keyPath: 'key' })
+          const data = request.result.createObjectStore('workspaces')
+          for (const key of ['first', 'second']) {
+            entries.add({
+              key,
+              revision: 3,
+              updatedAt: snapshotAt,
+              restoredFrom: snapshotAt,
+              example: false,
+              title: workspace.title,
+              counts: { conversations: 1, active: 1, available: 2, missing: 0 },
+            })
+            data.add(workspace, key)
+          }
+        }
+        request.onsuccess = () => {
+          request.result.close()
+          resolve()
+        }
+      }),
+    { workspace, snapshotAt },
+  )
+  await page.goto('/')
+  const copies = page.getByRole('button', { name: /Open Cedar Trail counts/ })
+  await expect(copies).toHaveCount(2)
+  await expect(copies.filter({ hasText: '1 missing original' })).toHaveCount(2)
+  await copies.first().click()
+  expect(isDeepStrictEqual((await backup(page)).snapshot.workspace, workspace)).toBe(true)
+})
+
 test('restores raw timestamps accepted by another browser without rewriting them', async ({
   page,
 }) => {
