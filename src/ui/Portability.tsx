@@ -231,6 +231,7 @@ export function BriefDialog({
   }
 
   async function copy() {
+    setCopiedText(undefined)
     setError('')
     try {
       await navigator.clipboard.writeText(text)

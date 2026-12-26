@@ -103,3 +103,26 @@ for (const step of ['preview', 'copy', 'download', 'open backup', 'save backup']
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
   })
 }
+
+test('a failed clipboard retry clears previous success', async ({ page }) => {
+  await page.addInitScript(() => {
+    let attempts = 0
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          if (attempts++ > 0) throw new DOMException('Denied')
+        },
+      },
+    })
+  })
+  await openExample(page)
+  await button(page, 'Continue elsewhere').click()
+  await page.getByRole('checkbox', { name: 'Include Next task' }).check()
+  await button(page, 'Preview brief').click()
+  const copied = page.getByText('Copied to clipboard.')
+  await button(page, 'Copy for ChatGPT').click()
+  await expect(copied).toBeVisible()
+  await button(page, 'Copy for ChatGPT').click()
+  await expect(page.getByRole('alert')).toContainText('Copy failed')
+  await expect(copied).toHaveCount(0, { timeout: 500 })
+})
