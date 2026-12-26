@@ -89,10 +89,29 @@ function optionalText(value: unknown, field: string): string | null {
   return value
 }
 
-function timestamp(value: unknown, field: string): string | null {
+// Optional source dates are display metadata. A runtime-specific date format in
+// an existing v1 archive must never block recovery or change the raw record.
+function timestamp(value: unknown, field: string, warnings: Set<string>): string | null {
   const text = optionalText(value, field)
-  if (text !== null && !Number.isFinite(Date.parse(text))) invalid(`Check the ${field} timestamp.`)
-  return text
+  if (text === null) return null
+  const day = text.slice(0, 10)
+  const date = new Date(day + 'T00:00:00Z')
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(date.valueOf()) &&
+    date.toISOString().startsWith(day)
+  ) {
+    if (text === day) return day
+    const time =
+      /^T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/i
+    if (time.test(text.slice(10))) {
+      return text
+        .toUpperCase()
+        .replace(/\.(\d+)/, (_, digits: string) => '.' + digits.slice(0, 3).padEnd(3, '0'))
+    }
+  }
+  warnings.add('Unrecognized timestamps are kept only in private history.')
+  return null
 }
 
 function list(value: unknown, field: string): unknown[] {
@@ -131,8 +150,8 @@ function readMessage(input: unknown, warnings: Set<string>): Message {
   const parent = message.parent_message_uuid
   const sender = message.sender
   if (sender !== 'human' && sender !== 'assistant') invalid('Expected a human or assistant sender.')
-  const created = timestamp(message.created_at, 'created_at')
-  const updated = timestamp(message.updated_at, 'updated_at')
+  const created = timestamp(message.created_at, 'created_at', warnings)
+  const updated = timestamp(message.updated_at, 'updated_at', warnings)
   const legacy = optionalText(message.text, 'text')
   const blocks: string[] = []
   for (const value of list(message.content ?? [], 'content')) {
@@ -177,8 +196,8 @@ function parse(input: unknown): Conversation {
   const raw = record(input, 'conversation', conversationFields, warnings)
   const conversationId = id(raw.uuid, 'conversation uuid')
   const name = optionalText(raw.name, 'name')
-  const created = timestamp(raw.created_at, 'created_at')
-  const updated = timestamp(raw.updated_at, 'updated_at')
+  const created = timestamp(raw.created_at, 'created_at', warnings)
+  const updated = timestamp(raw.updated_at, 'updated_at', warnings)
   const seen = new Set<string>()
   const messages = readEntries(list(raw.chat_messages, 'chat_messages'), 'message', (entry) => {
     const message = readMessage(entry, warnings)

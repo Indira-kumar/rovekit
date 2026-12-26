@@ -21,9 +21,13 @@ for the outgoing Markdown.
   root. The all-zero UUID is reserved as a parent marker. Messages stay in
   export order with their parent links. Forks, multiple roots, missing parents
   and cycles require review. The adapter never chooses a winning branch.
-- Use ISO date strings for optional `created_at` and `updated_at`. Dates must
-  parse in the local runtime. A conversation prefers its update time, a message
-  its creation time. A missing date falls back to the other date or null.
+- Optional `created_at` and `updated_at` take strings or null. Display accepts
+  `YYYY-MM-DD` or ISO timestamps with seconds and a zone (`Z` or `±HH:MM`).
+  Lowercase `t` and `z` work. Fractional seconds display at millisecond precision.
+  Other strings produce a warning and remain in private history so older backups
+  can be restored across browsers. All raw values retain their original spelling.
+  A conversation prefers its update time, a message its creation time. If one
+  time is unavailable, use the other or null.
 - In `content`, blocks with `type: "text"` supply string `text` values joined by
   newlines. Even an empty text block takes precedence over legacy message
   `text`. Without text blocks the legacy value or an empty string is used.

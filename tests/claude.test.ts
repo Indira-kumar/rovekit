@@ -69,6 +69,25 @@ describe('experimental Claude adapter', () => {
     })
   })
 
+  it('normalizes ISO timestamps only for display and preserves unknown date strings', () => {
+    const raw = {
+      ...chat,
+      updated_at: '2026-03-02t08:01:00z',
+      chat_messages: [
+        { ...message, created_at: '2026-03-02T13:31:00.123456+05:30' },
+        { ...message, uuid: 'm2', parent_message_uuid: 'm1', created_at: 'bad' },
+      ],
+    }
+    const [result] = claude.preview(JSON.stringify([raw]))
+    expect(result?.timestamp).toBe('2026-03-02T08:01:00Z')
+    expect(result?.messages.map((m) => m.timestamp)).toEqual([
+      '2026-03-02T13:31:00.123+05:30',
+      null,
+    ])
+    expect(result?.warnings).toEqual([expect.stringMatching(/timestamp/)])
+    expect(result?.raw).toStrictEqual(raw)
+  })
+
   it('uses legacy text only when no text blocks are present and skips unnamed files', () => {
     const result = claude.parse({
       ...chat,
@@ -194,7 +213,7 @@ describe('experimental Claude adapter', () => {
     {},
     { ...chat, uuid: ' ' },
     { ...chat, name: 3 },
-    { ...chat, updated_at: 'bad' },
+    { ...chat, updated_at: 42 },
     { ...chat, chat_messages: {} },
     { ...chat, chat_messages: [false] },
     { ...chat, extra: new Date() },

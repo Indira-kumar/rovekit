@@ -51,6 +51,19 @@ test('broken or oversized inputs leave existing data unchanged and allow retry',
   ).toBe(true)
 })
 
+test('restores raw timestamps accepted by another browser without rewriting them', async ({
+  page,
+}) => {
+  const sample = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  const chat = sample.workspace.conversations[0]
+  chat.updated_at = '2026-03-02T08:01:00z'
+  chat.chat_messages[0].created_at = 'March 2, 2026 08:01 UTC'
+  await page.goto('/')
+  await restore(page, JSON.stringify(sample))
+  await button(page, 'Open restored workspace').click()
+  expect(isDeepStrictEqual((await backup(page)).snapshot.workspace, sample.workspace)).toBe(true)
+})
+
 test('a 25 MiB restore works, and a change that would exceed the backup limit never commits', async ({
   page,
 }) => {
