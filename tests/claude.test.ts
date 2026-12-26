@@ -1,12 +1,30 @@
 import { describe, expect, it, vi } from 'vitest'
 import fixture from '../fixtures/claude-variant.json'
-import { claude } from '../src/core/claude'
+import { claude, mergeConversations } from '../src/core/claude'
 import { MAX_IMPORT } from '../src/core/model'
+import type { Workspace } from '../src/core/model'
 
 const first = fixture[0]!
 const example = JSON.stringify(fixture)
 const message = { uuid: 'm1', sender: 'human', text: 'A synthetic message.' }
 const chat = { uuid: 'c1', name: 'Synthetic', chat_messages: [message] }
+
+function workspace(): Workspace {
+  return {
+    id: 'local-map',
+    title: 'Museum map',
+    goal: '',
+    instructions: '',
+    state: '',
+    nextTask: '',
+    conversations: [],
+    decisions: [],
+    documents: [],
+    notes: [{ id: 'note', text: 'Keep this private.' }],
+    gaps: [],
+    dependencies: [],
+  }
+}
 
 describe('experimental Claude adapter', () => {
   it('keeps selected raw data separate from its text and reference projection', () => {
@@ -199,5 +217,97 @@ describe('experimental Claude adapter', () => {
         /Invalid Claude export/,
       )
     }
+  })
+})
+
+describe('explicit Claude selections', () => {
+  it('adds only the requested chat and creates precisely indexed, missing originals', () => {
+    const original = workspace()
+    const selected = claude.preview(example).slice(0, 1)
+    expect(mergeConversations(original, [])).toStrictEqual({
+      workspace: original,
+      added: 0,
+      duplicates: 0,
+      conflicts: 0,
+    })
+    const result = mergeConversations(original, selected)
+    expect(result).toMatchObject({ added: 1, duplicates: 0, conflicts: 0 })
+    expect(original).toStrictEqual(workspace())
+    expect(result.workspace.conversations).toStrictEqual([first])
+    expect(result.workspace.notes).toStrictEqual(original.notes)
+    expect(JSON.stringify(result.workspace)).not.toContain('UNSELECTED_POSTER_604')
+    const documents = result.workspace.documents
+    expect(new Set(documents.map(({ id }) => id)).size).toBe(2)
+    expect(documents).toStrictEqual(
+      selected[0]!.messages[0]!.files.map((file, index) => ({
+        ...file,
+        id: expect.stringMatching(
+          /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+        ),
+        original: null,
+        reference: { conversationId: 'synthetic-map', messageId: 'start', index },
+      })),
+    )
+    selected[0]!.raw.name = 'An edit in preview'
+    expect(result.workspace.conversations).toStrictEqual([first])
+  })
+
+  it('deduplicates reordered objects without overwriting a reconnected original', () => {
+    const raw = {
+      ...chat,
+      chat_messages: [{ ...message, files: [{ file_name: 'key.txt' }] }],
+      extra: { a: 1, b: [{ c: true, d: null }] },
+    }
+    const current = mergeConversations(workspace(), [claude.parse(raw)]).workspace
+    current.documents[0]!.original = {
+      base64: 'YWJj',
+      size: 3,
+      sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    }
+    const before = structuredClone(current)
+    const reordered = {
+      extra: { b: [{ d: null, c: true }], a: 1 },
+      chat_messages: [{ files: [{ file_name: 'key.txt' }], ...message }],
+      name: raw.name,
+      uuid: raw.uuid,
+    }
+    const duplicate = mergeConversations(current, [claude.parse(reordered)])
+    expect(duplicate).toStrictEqual({ workspace: before, added: 0, duplicates: 1, conflicts: 0 })
+    const changed = mergeConversations(current, [
+      claude.parse({ ...raw, extra: { a: 1, b: [{ c: false, d: null }] } }),
+      claude.parse({ ...raw, chat_messages: [{ ...message, text: 'An edit' }] }),
+    ])
+    expect(changed).toStrictEqual({ workspace: before, added: 0, duplicates: 0, conflicts: 2 })
+    expect(current).toStrictEqual(before)
+  })
+
+  it('counts duplicates, reordered arrays and different IDs with matching titles in one batch', () => {
+    const sameTitle = { ...first, uuid: 'other' }
+    const reverse = { ...first, chat_messages: [...first.chat_messages].reverse() }
+    const result = mergeConversations(
+      workspace(),
+      [first, first, reverse, sameTitle].map(claude.parse),
+    )
+    expect(result).toMatchObject({ added: 2, duplicates: 1, conflicts: 1 })
+    expect(result.workspace.conversations).toStrictEqual([first, sameTitle])
+    expect(result.workspace.documents).toHaveLength(4)
+  })
+
+  it('keeps repeated file names distinct and resets indices per message', () => {
+    const file = { file_name: 'same.txt' }
+    const raw = {
+      ...chat,
+      uuid: '__proto__',
+      chat_messages: [
+        { ...message, files: [{}, file], attachments: [file] },
+        { ...message, uuid: 'constructor', parent_message_uuid: 'm1', files: [file] },
+      ],
+    }
+    const result = mergeConversations(workspace(), [claude.parse(raw)])
+    expect(result.workspace.documents.map(({ reference }) => reference)).toStrictEqual([
+      { conversationId: '__proto__', messageId: 'm1', index: 0 },
+      { conversationId: '__proto__', messageId: 'm1', index: 1 },
+      { conversationId: '__proto__', messageId: 'constructor', index: 0 },
+    ])
   })
 })

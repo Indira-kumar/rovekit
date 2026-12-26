@@ -1,11 +1,5 @@
 import { MAX_IMPORT, MiB } from './model'
-import type {
-  Conversation,
-  ConversationAdapter,
-  FileReference,
-  Message,
-  RawConversation,
-} from './model'
+import type { Conversation, ConversationAdapter, FileReference, Message, Workspace } from './model'
 
 const ROOT = '00000000-0000-0000-0000-000000000000'
 const conversationFields = ['uuid', 'name', 'created_at', 'updated_at', 'chat_messages']
@@ -86,7 +80,7 @@ function list(value: unknown, field: string): unknown[] {
   return value
 }
 
-function readFiles(message: RawConversation, warnings: Set<string>): FileReference[] {
+function readFiles(message: Record<string, unknown>, warnings: Set<string>): FileReference[] {
   const files: FileReference[] = []
   for (const field of ['files', 'attachments']) {
     for (const entry of list(message[field] ?? [], field)) {
@@ -209,3 +203,63 @@ function preview(json: string): Conversation[] {
 }
 
 export const claude: ConversationAdapter = { parse, preview }
+
+// Compare the entire JSON record, including unsupported fields. Arrays are ordered,
+// object properties are not. Both trees have already passed checkJson.
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true
+  if (Array.isArray(left)) {
+    return (
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => sameJson(item, right[index]))
+    )
+  }
+  if (!isObject(left) || !isObject(right)) return false
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => Object.hasOwn(right, key) && sameJson(left[key], right[key]))
+  )
+}
+
+export function mergeConversations(
+  workspace: Workspace,
+  selected: Conversation[],
+): { workspace: Workspace; added: number; duplicates: number; conflicts: number } {
+  const byId = new Map(workspace.conversations.map((raw) => [raw.uuid, raw]))
+  const conversations = [...workspace.conversations]
+  const documents = [...workspace.documents]
+  let duplicates = 0
+  let conflicts = 0
+  for (const { raw } of selected) {
+    // Derive both identity and file links from the raw record that will be saved.
+    const conversation = parse(raw)
+    const prior = byId.get(conversation.id)
+    if (prior) {
+      if (sameJson(prior, raw)) duplicates++
+      else conflicts++
+      continue
+    }
+    const saved = structuredClone(raw)
+    conversations.push(saved)
+    byId.set(conversation.id, saved)
+    for (const message of conversation.messages) {
+      message.files.forEach((file, index) => {
+        documents.push({
+          ...file,
+          id: crypto.randomUUID(),
+          reference: { conversationId: conversation.id, messageId: message.id, index },
+          original: null,
+        })
+      })
+    }
+  }
+  const added = conversations.length - workspace.conversations.length
+  return {
+    workspace: added ? { ...workspace, conversations, documents } : workspace,
+    added,
+    duplicates,
+    conflicts,
+  }
+}
