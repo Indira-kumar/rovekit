@@ -58,6 +58,8 @@ function checkJson(value: unknown, depth = 0): void {
       if (!field || !('value' in field)) invalid('Expected plain JSON fields.')
       checkJson(field.value, depth + 1)
     }
+  } else if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value)) {
+    invalid('An integer exceeds the safe range. Encode large IDs and counts as JSON strings.')
   } else if (
     value !== null &&
     typeof value !== 'string' &&

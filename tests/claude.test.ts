@@ -339,3 +339,15 @@ describe('explicit Claude selections', () => {
     expect(mergeConversations(source, preview.slice(0, 1)).added).toBe(1)
   })
 })
+
+it('rejects unsafe integer metadata before two different source records can collapse into one', () => {
+  const raw = (integer: string) =>
+    `[{"uuid":"id","chat_messages":[],"metadata":{"externalId":${integer}}}]`
+  expect(() => claude.preview(raw('9007199254740993'))).toThrow(/integer.*string/i)
+  expect(() => claude.parse(JSON.parse(raw('9007199254740992'))[0])).toThrow(/integer.*string/i)
+  const exact = claude.preview(raw('"9007199254740993"'))
+  expect(exact[0]?.raw.metadata).toEqual({ externalId: '9007199254740993' })
+  expect(claude.preview(raw('9007199254740991'))[0]?.raw.metadata).toEqual({
+    externalId: Number.MAX_SAFE_INTEGER,
+  })
+})

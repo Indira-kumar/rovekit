@@ -44,6 +44,9 @@ The [adapter](../src/core/claude.ts) checks UTF-8 size before parsing. For a ZIP
 extract it first. For a large export, split a private copy into smaller JSON
 arrays of whole conversations locally. A wrapper object, malformed entry,
 non-finite number or nesting deeper than 128 levels fails the entire preview.
+Numbers follow JavaScript's double-precision JSON semantics. Use strings for
+IDs and exact decimals. Integers outside the safe range (±9,007,199,254,740,991)
+are rejected, even in unknown fields, so rounded IDs cannot mask a conflict.
 Conversation and message positions in errors count from one, in export order.
 Check field types and keep message IDs unique within each conversation. If two
 records have the same conversation ID, preview them in separate files to avoid

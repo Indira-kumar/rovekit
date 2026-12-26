@@ -61,3 +61,9 @@ test('five explicit approvals leave the archive, obsolete proposal and notes beh
   )
   expect(renderMarkdown(fixed, conversations, selection)).not.toContain('synthetic plot IDs')
 })
+
+test('restore rechecks the numeric limits on raw metadata', async () => {
+  const json = serializeSnapshot(await createOrchard())
+  const changed = json.replace('"chat_messages":', '"external":9007199254740993,"chat_messages":')
+  await expect(parseSnapshot(changed, claude.parse)).rejects.toThrow(/integers.*strings/i)
+})

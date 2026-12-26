@@ -200,7 +200,10 @@ function checkReferences(workspace: Workspace, parse: ConversationAdapter['parse
       conversation = parse(raw)
     } catch {
       // Adapter errors might include private source text.
-      invalid(path, 'Expected a supported conversation with valid messages and parent links.')
+      invalid(
+        path,
+        'Check conversation and message IDs, text blocks and file fields. Large integers must be JSON strings.',
+      )
     }
     text(conversation.id, `${path}.id`, true)
     if (conversations.has(conversation.id)) invalid(path, 'Duplicate conversation ID.')
