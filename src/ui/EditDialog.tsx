@@ -20,8 +20,22 @@ export type EditTarget =
 export type Edit = (target: EditTarget) => void
 export type Save = (workspace: Workspace, message: string) => Promise<void>
 
+function otherDecisions(workspace: Workspace, id?: string) {
+  return workspace.decisions.filter((d) => d.id !== id && !d.supersededBy)
+}
+
+function missingFiles(workspace: Workspace) {
+  return workspace.documents.filter((d) => !d.original)
+}
+
 function apply(workspace: Workspace, target: EditTarget, data: FormData) {
   const value = (key: string) => String(data.get(key) ?? '')
+  // FormData converts unpaired surrogates to replacement characters. Resolve
+  // positions against the same immutable list instead of round-tripping IDs.
+  function selectedId(key: string, choices: { id: string }[]) {
+    const index = value(key)
+    return index ? choices[Number(index)]?.id : undefined
+  }
   const text = value('text')
   switch (target.kind) {
     case 'context': {
@@ -35,7 +49,7 @@ function apply(workspace: Workspace, target: EditTarget, data: FormData) {
       return updateContext(workspace, changes)
     }
     case 'decision': {
-      const related = value('related')
+      const related = selectedId('related', otherDecisions(workspace, target.id))
       if (!target.id) return addDecision(workspace, text, target.source ?? null, related)
       const edited = editDecision(workspace, target.id, text)
       return related ? supersede(edited, target.id, related) : edited
@@ -43,7 +57,12 @@ function apply(workspace: Workspace, target: EditTarget, data: FormData) {
     case 'note':
       return saveNote(workspace, text, target.id)
     case 'gap':
-      return saveGap(workspace, text, value('document') || null, target.id)
+      return saveGap(
+        workspace,
+        text,
+        selectedId('document', missingFiles(workspace)) ?? null,
+        target.id,
+      )
     case 'dependency':
       return saveDependency(workspace, value('name'), text, target.id)
   }
@@ -97,7 +116,7 @@ function editor(workspace: Workspace, target: EditTarget) {
       }
     case 'decision': {
       const current = workspace.decisions.find((d) => d.id === target.id)
-      const others = workspace.decisions.filter((d) => d.id !== target.id && !d.supersededBy)
+      const others = otherDecisions(workspace, target.id)
       return {
         title: current ? 'Edit decision' : 'Add decision',
         fields: (
@@ -119,8 +138,8 @@ function editor(workspace: Workspace, target: EditTarget) {
                 {current ? 'Superseded by' : 'Replaces an earlier decision'}
                 <select name="related" defaultValue="">
                   <option value="">{current ? 'Keep active' : 'None'}</option>
-                  {others.map((d) => (
-                    <option key={d.id} value={d.id}>
+                  {others.map((d, index) => (
+                    <option key={d.id} value={index}>
                       {d.text}
                     </option>
                   ))}
@@ -175,7 +194,7 @@ function editor(workspace: Workspace, target: EditTarget) {
     }
     case 'gap': {
       const gap = workspace.gaps.find((g) => g.id === target.id)
-      const missing = workspace.documents.filter((d) => !d.original)
+      const missing = missingFiles(workspace)
       return {
         title: gap ? 'Edit gap' : 'Add gap',
         fields: (
@@ -192,10 +211,13 @@ function editor(workspace: Workspace, target: EditTarget) {
             {missing.length > 0 && (
               <label className="field">
                 Related missing file
-                <select name="document" defaultValue={gap?.documentId ?? ''}>
-                  <option value="">None</option>
-                  {missing.map((d) => (
-                    <option key={d.id} value={d.id}>
+                <select
+                  name="document"
+                  defaultValue={missing.findIndex((d) => d.id === gap?.documentId)}
+                >
+                  <option value={-1}>None</option>
+                  {missing.map((d, index) => (
+                    <option key={d.id} value={index}>
                       {d.name}
                     </option>
                   ))}

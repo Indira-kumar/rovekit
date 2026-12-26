@@ -210,6 +210,54 @@ test('editing one field leaves other restored text and approvals intact', async 
   await expect(approval).toBeChecked()
 })
 
+test('decision and gap choices preserve distinct opaque IDs across a form submission', async ({
+  page,
+}) => {
+  const snapshot = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  const w = snapshot.workspace
+  // These two strings collide if their IDs pass through FormData.
+  const first = 'id-\uD800'
+  const second = 'id-\uFFFD'
+  w.decisions = [
+    { id: first, text: 'Old location', source: null, supersededBy: null },
+    { id: second, text: 'Other rule', source: null, supersededBy: null },
+  ]
+  w.conversations[0].chat_messages[2].attachments.push({ file_name: 'second.csv' })
+  const file = w.documents[1]
+  file.id = first
+  w.documents.push({
+    ...file,
+    id: second,
+    name: 'second.csv',
+    extractedText: '',
+    reference: { ...file.reference, index: 1 },
+  })
+  w.gaps = []
+  await page.goto('/')
+  await restore(page, JSON.stringify(snapshot))
+  await button(page, 'Open restored workspace').click()
+  await button(page, 'Continue elsewhere').click()
+  await page
+    .getByRole('row', { name: /Old location/ })
+    .getByRole('checkbox')
+    .check()
+  await button(page, 'Overview').click()
+  await button(page, 'Add decision').click()
+  await page.getByRole('textbox', { name: 'Decision' }).fill('New location')
+  await page.getByLabel('Replaces an earlier decision').selectOption({ index: 1 })
+  await button(page, 'Save changes').click()
+  await button(page, 'Add gap').click()
+  await page.getByLabel('Known gap').fill('Use sample waypoints.')
+  await page.getByLabel('Related missing file').selectOption({ index: 1 })
+  await button(page, 'Save changes').click()
+  const saved = (await backup(page)).snapshot.workspace
+  expect.soft(saved.gaps[0]?.documentId === first).toBe(true)
+  expect.soft(saved.decisions[0]?.supersededBy).toBe(saved.decisions[2]?.id)
+  expect.soft(saved.decisions[1]?.supersededBy).toBeNull()
+  await button(page, 'Continue elsewhere').click()
+  await expect(button(page, 'Preview brief')).toBeDisabled()
+})
+
 test('line endings and isolated surrogates agree across preview, clipboard and file', async ({
   page,
 }) => {
