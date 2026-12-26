@@ -17,8 +17,25 @@ const messageFields = [
 const fileFields = ['file_name', 'extracted_content', 'sha256']
 
 // Only field names we supply and numeric positions belong in diagnostics.
+class InvalidExport extends Error {}
+
 function invalid(reason: string): never {
-  throw new Error(`Invalid Claude export. ${reason} Choose an extracted conversations.json array.`)
+  throw new InvalidExport(
+    `Invalid Claude export. ${reason} Choose an extracted conversations.json array.`,
+  )
+}
+
+function readEntries<T>(entries: unknown[], kind: string, read: (entry: unknown) => T): T[] {
+  return entries.map((entry, index) => {
+    try {
+      return read(entry)
+    } catch (error) {
+      if (error instanceof InvalidExport) {
+        throw new InvalidExport(`Check ${kind} ${index + 1}. ${error.message}`)
+      }
+      throw error
+    }
+  })
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -160,7 +177,7 @@ function parse(input: unknown): Conversation {
   const created = timestamp(raw.created_at, 'created_at')
   const updated = timestamp(raw.updated_at, 'updated_at')
   const seen = new Set<string>()
-  const messages = list(raw.chat_messages, 'chat_messages').map((entry) => {
+  const messages = readEntries(list(raw.chat_messages, 'chat_messages'), 'message', (entry) => {
     const message = readMessage(entry, warnings)
     if (seen.has(message.id)) invalid('Duplicate message uuid in a conversation.')
     seen.add(message.id)
@@ -193,7 +210,7 @@ function preview(json: string): Conversation[] {
     invalid('Malformed JSON. Check the file and extract any ZIP first.')
   }
   const seen = new Set<string>()
-  return list(data, 'conversations.json').map((entry) => {
+  return readEntries(list(data, 'conversations.json'), 'conversation', (entry) => {
     const conversation = parse(entry)
     if (seen.has(conversation.id))
       invalid('Duplicate conversation uuid. Preview each version separately.')

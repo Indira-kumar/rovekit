@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import fixture from '../fixtures/claude-variant.json'
+import fixture from '../fixtures/claude-variant.json' with { type: 'json' }
 import { claude, mergeConversations } from '../src/core/claude'
 import { MAX_IMPORT } from '../src/core/model'
 import type { Workspace } from '../src/core/model'
@@ -173,6 +173,19 @@ describe('experimental Claude adapter', () => {
     expect(() => claude.parse({ ...chat, chat_messages: [message, message] })).toThrow(
       /Duplicate message/,
     )
+  })
+
+  it('locates malformed records by position without disclosing the input value', () => {
+    const broken = { ...message, uuid: 'm3', sender: 'PRIVATE_SENTINEL' }
+    const invalid = JSON.stringify([
+      first,
+      {
+        ...chat,
+        chat_messages: [message, { ...message, uuid: 'm2' }, broken],
+      },
+    ])
+    expect(() => claude.preview(invalid)).toThrow(/conversation 2.+message 3.+sender/)
+    expect(() => claude.preview(invalid)).not.toThrow(/PRIVATE_SENTINEL/)
   })
 
   it.each([
