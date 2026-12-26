@@ -294,6 +294,9 @@
 .option:has(:checked) {
   background: #f0f6f0;
 }
+.option label:has(:disabled) {
+  cursor: default;
+}
 .option label {
   display: flex;
   align-items: flex-start;

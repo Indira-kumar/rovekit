@@ -243,6 +243,18 @@ function sameJson(left: unknown, right: unknown): boolean {
   )
 }
 
+// Preview only compares candidates with this workspace. The merge repeats the
+// comparison against its growing set so direct callers also handle batch repeats.
+export function existingImports(workspace: Workspace, candidates: Conversation[]) {
+  const byId = new Map(workspace.conversations.map((raw) => [raw.uuid, raw]))
+  const skipped = new Map<string, 'duplicate' | 'conflict'>()
+  for (const { id, raw } of candidates) {
+    const prior = byId.get(id)
+    if (prior) skipped.set(id, sameJson(prior, raw) ? 'duplicate' : 'conflict')
+  }
+  return skipped
+}
+
 export function mergeConversations(
   workspace: Workspace,
   selected: Conversation[],

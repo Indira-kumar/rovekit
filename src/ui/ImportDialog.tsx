@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { MessagesSquare, X } from 'lucide-react'
 import { readJsonFile } from '../browser/files'
-import { claude, mergeConversations } from '../core/claude'
+import { claude, existingImports, mergeConversations } from '../core/claude'
 import type { Conversation, Workspace } from '../core/model'
 import { createWorkspace } from '../core/workspace'
 import { Actions, Dialog, FilePicker, plural, Problem, useAction } from './common'
@@ -38,24 +38,17 @@ export function ImportDialog({ current, onSave, onClose }: Props) {
     })
   }
 
-  const chosen = useMemo(() => chats.filter((_, i) => selected.has(i)), [chats, selected])
+  const skipped = useMemo(() => current && existingImports(current, chats), [current, chats])
 
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
       const initial = current ?? createWorkspace(name)
       if (!fileName && !current) return onSave(initial, 'Workspace created.')
-      const { workspace, added, conflicts, duplicates } = mergeConversations(initial, chosen)
-      const summary = [
-        added && `Imported ${plural(added, 'conversation')}.`,
-        duplicates && `Skipped ${plural(duplicates, 'duplicate')}.`,
-        conflicts &&
-          `${plural(conflicts, 'conflict')} with changed content. Kept the first version of each chat.`,
-      ]
-        .filter(Boolean)
-        .join(' ')
-      if (!added) throw new Error(summary || 'Select at least one conversation to import.')
-      await onSave(workspace, summary)
+      const chosen = chats.filter((_, i) => selected.has(i))
+      const { workspace, added } = mergeConversations(initial, chosen)
+      if (!added) throw new Error('Select at least one new conversation to import.')
+      await onSave(workspace, `Imported ${plural(added, 'conversation')}.`)
     })
   }
 
@@ -123,6 +116,7 @@ export function ImportDialog({ current, onSave, onClose }: Props) {
                     <label>
                       <input
                         type="checkbox"
+                        disabled={skipped?.has(chat.id)}
                         checked={selected.has(i)}
                         onChange={(e) => {
                           const next = new Set(selected)
@@ -137,6 +131,15 @@ export function ImportDialog({ current, onSave, onClose }: Props) {
                           {plural(chat.messages.length, 'message')}
                           {chat.ambiguous ? ' · Review branches' : ''}
                         </small>
+                        {skipped?.get(chat.id) === 'duplicate' && (
+                          <small>Duplicate · Already saved in this workspace.</small>
+                        )}
+                        {skipped?.get(chat.id) === 'conflict' && (
+                          <small className="warning-text">
+                            Conflict · This ID has different content. Import into a new workspace to
+                            keep both versions.
+                          </small>
+                        )}
                       </span>
                     </label>
                     {chat.warnings.length > 0 && (

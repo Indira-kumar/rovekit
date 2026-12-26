@@ -76,17 +76,27 @@ test('only selected raw records persist, with branch evidence and inert markup',
   expect(revised.decisions[0]?.supersededBy).toBe(revised.decisions[1]?.id)
   await page.getByRole('button', { name: /Conversations 1/ }).click()
   for (const [record, result] of [
-    [selected, /duplicate/],
-    [{ ...selected, name: 'Revision' }, /conflict/],
+    [selected, /Duplicate · Already saved/],
+    [{ ...selected, name: 'Revision' }, /Conflict · This ID has different content/],
   ] as const) {
     await button(page, 'Import conversations').click()
     await dialog.getByLabel('Choose conversations.json').setInputFiles(input([record]))
-    await dialog.getByRole('checkbox').check()
-    await button(page, 'Import selected').click()
-    await expect(dialog.getByRole('alert')).toHaveText(result)
+    await expect(dialog.getByRole('checkbox')).toBeDisabled()
+    await expect(button(page, 'Import selected')).toBeDisabled()
+    await expect(dialog).toContainText(result)
     await page.keyboard.press('Escape')
     expect((await backup(page)).snapshot.workspace).toEqual(revised)
   }
+  await button(page, 'Import conversations').click()
+  const revisedChat = { ...selected, name: 'Revision' }
+  const extra = { uuid: 'extra', name: 'More maps', chat_messages: [] }
+  await dialog.getByLabel('Choose conversations.json').setInputFiles(input([revisedChat, extra]))
+  await expect(dialog.getByRole('checkbox', { name: /Revision/ })).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: /More maps/ }).check()
+  await expect(dialog.getByRole('status')).toContainText('1 of 2 selected for Exhibit')
+  await button(page, 'Import selected').click()
+  const merged = (await backup(page)).snapshot.workspace
+  expect(merged).toEqual({ ...revised, conversations: [selected, extra] })
 })
 
 test('excerpts require manual selection and exclude surrounding history and file metadata', async ({
