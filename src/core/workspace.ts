@@ -7,13 +7,13 @@ export type ProjectContext = Pick<
 
 function required(text: string, label: string) {
   if (!text.trim()) throw new Error(`Enter ${label}.`)
-  return text.trim()
+  return text
 }
 
 export function createWorkspace(title: string): Workspace {
   return {
     id: crypto.randomUUID(),
-    title: required(title, 'a workspace name'),
+    title: required(title, 'a workspace name').trim(),
     goal: '',
     instructions: '',
     state: '',
@@ -31,7 +31,9 @@ export function updateContext(workspace: Workspace, fields: Partial<ProjectConte
   return {
     ...workspace,
     title:
-      fields.title === undefined ? workspace.title : required(fields.title, 'a workspace name'),
+      fields.title === undefined
+        ? workspace.title
+        : required(fields.title, 'a workspace name').trim(),
     goal: fields.goal?.trim() ?? workspace.goal,
     instructions: fields.instructions?.trim() ?? workspace.instructions,
     state: fields.state?.trim() ?? workspace.state,
@@ -137,7 +139,7 @@ export function saveDependency(
   const dependency = {
     id: id ?? crypto.randomUUID(),
     name: required(name, 'a dependency name'),
-    instructions: instructions.trim(),
+    instructions,
   }
   return {
     ...workspace,

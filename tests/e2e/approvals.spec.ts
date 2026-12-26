@@ -224,6 +224,49 @@ test('editing one field leaves other restored text and approvals intact', async 
   await expect(approval).toBeChecked()
 })
 
+test('changing links and setup instructions preserves untouched archived text', async ({
+  page,
+}) => {
+  const snapshot = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  const original = '  First line\r\n    Second line\r\n'
+  const w = snapshot.workspace
+  w.decisions[0].supersededBy = null
+  w.decisions[0].text = original
+  w.notes[0].text = original
+  w.gaps[0].text = original
+  w.dependencies[0].name = 'Trail\r\nclock'
+  await page.goto('/')
+  await restore(page, JSON.stringify(snapshot))
+  await button(page, 'Open restored workspace').click()
+  const save = async () => {
+    await button(page, 'Save changes').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'First line' })
+    .getByRole('button', { name: 'Edit decision' })
+    .click()
+  await page.getByLabel('Superseded by').selectOption({ index: 1 })
+  await save()
+  await page.getByRole('button', { name: /Known gap/ }).click()
+  await page.getByLabel('Related missing file').selectOption({ index: 0 })
+  await save()
+  await page.getByRole('button', { name: /Private note 1/ }).click()
+  await save()
+  await page.getByRole('button', { name: /Manual setup required/ }).click()
+  await page.getByLabel('Setup instructions').fill('Recheck local time.')
+  await save()
+  const result = (await backup(page)).snapshot.workspace
+  expect(result.decisions[0]).toEqual({ ...w.decisions[0], supersededBy: w.decisions[1].id })
+  expect(result.gaps[0]).toEqual({ ...w.gaps[0], documentId: null })
+  expect(result.notes).toEqual(w.notes)
+  expect(result.dependencies[0]).toEqual({
+    ...w.dependencies[0],
+    instructions: 'Recheck local time.',
+  })
+})
+
 test('decision and gap choices preserve distinct opaque IDs across a form submission', async ({
   page,
 }) => {

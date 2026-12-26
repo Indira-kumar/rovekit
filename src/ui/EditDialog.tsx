@@ -28,10 +28,18 @@ function missingFiles(workspace: Workspace) {
   return workspace.documents.filter((d) => !d.original)
 }
 
-function apply(workspace: Workspace, target: EditTarget, data: FormData) {
-  const value = (key: string) => String(data.get(key) ?? '')
-  // FormData converts unpaired surrogates to replacement characters. Resolve
-  // positions against the same immutable list instead of round-tripping IDs.
+function apply(workspace: Workspace, target: EditTarget, form: HTMLFormElement) {
+  function value(key: string) {
+    const field = form.elements.namedItem(key)
+    if (field instanceof HTMLSelectElement) return field.value
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return ''
+    // Text areas present LF even for CRLF input. Keep the original string
+    // when a user changes a different field or just updates a link.
+    return field.value === field.defaultValue.replace(/\r\n?/g, '\n')
+      ? field.defaultValue
+      : field.value
+  }
+  // Resolve positions against the same immutable list instead of round-tripping IDs.
   function selectedId(key: string, choices: { id: string }[]) {
     const index = value(key)
     return index ? choices[Number(index)]?.id : undefined
@@ -39,12 +47,10 @@ function apply(workspace: Workspace, target: EditTarget, data: FormData) {
   const text = value('text')
   switch (target.kind) {
     case 'context': {
-      // Native form controls normalize newlines and unpaired surrogates.
-      // Compare the displayed values and keep the exact originals for untouched fields.
       const changes: Partial<ProjectContext> = {}
       for (const key of ['title', 'goal', 'instructions', 'state', 'nextTask'] as const) {
-        const shown = workspace[key].replace(/\r\n?/g, '\n').toWellFormed()
-        if (value(key) !== shown) changes[key] = value(key)
+        const next = value(key)
+        if (next !== workspace[key]) changes[key] = next
       }
       return updateContext(workspace, changes)
     }
@@ -177,6 +183,7 @@ function editor(workspace: Workspace, target: EditTarget) {
               name="name"
               label="Dependency name"
               value={dependency?.name}
+              rows={/[\r\n]/.test(dependency?.name ?? '') ? 2 : 0}
               placeholder="e.g. Calendar integration"
               start
               required
@@ -250,8 +257,8 @@ export function EditDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    void run(() => onSave(apply(workspace, target, data), 'Changes saved locally.'))
+    const form = event.currentTarget
+    void run(() => onSave(apply(workspace, target, form), 'Changes saved locally.'))
   }
 
   function remove() {
