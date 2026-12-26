@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArrowLeft,
@@ -45,7 +45,8 @@ export function WorkspaceView({
   const { workspace, entry } = local
   const [tab, setTab] = useState<Tab>('overview')
   const [focus, setFocus] = useState<Source>()
-  const [modal, setModal] = useState<Modal>()
+  const [modal, displayModal] = useState<Modal>()
+  const exportRequest = useRef(0)
   const [destination, setDestination] = useState<Destination>('ChatGPT')
   const [selection, setSelection] = useState(new Map<string, string>())
   const [draft, setDraft] = useState<string | null>(null)
@@ -57,6 +58,13 @@ export function WorkspaceView({
     [workspace, chats, selection],
   )
   const missing = entry.counts.missing
+
+  // Opening or dismissing a dialog, switching tabs and revising a selection
+  // all supersede any pending export check, including a late error.
+  function setModal(next?: Modal) {
+    exportRequest.current++
+    displayModal(next)
+  }
 
   function approve(row: ReportRow, value?: string) {
     const next = new Map(selection)
@@ -87,10 +95,12 @@ export function WorkspaceView({
   }
 
   async function ensureCurrent() {
+    const request = ++exportRequest.current
     try {
       await requireCurrent(entry)
-      return true
+      return request === exportRequest.current
     } catch (error) {
+      if (request !== exportRequest.current) return false
       setSelection(new Map())
       setDraft(null)
       setModal({ kind: 'outdated', reason: errorMessage(error) })

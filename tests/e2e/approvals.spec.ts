@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { backup, button, expect, openExample, restore, test } from './browser'
+import { backup, button, dataStored, expect, openExample, restore, test } from './browser'
 
-async function holdWrite(page: Page) {
+async function holdWrite(page: Page, release = 'releaseWrite') {
   // Queue a competing write transaction and release it explicitly. This exercises
   // the real async interval between confirming an edit and committing it.
   await page.evaluate(
-    () =>
+    (release) =>
       new Promise<void>((resolve, reject) => {
         const request = indexedDB.open('rovekit')
         request.onerror = () => reject(request.error)
@@ -15,18 +15,53 @@ async function holdWrite(page: Page) {
           const tx = db.transaction('entries', 'readwrite')
           const store = tx.objectStore('entries')
           let hold = true
-          Reflect.set(window, 'releaseWrite', () => {
+          Reflect.set(window, release, () => {
             hold = false
           })
           const keepAlive = () => {
+            Reflect.set(window, release + 'Started', true)
             if (hold) store.get('waiting').onsuccess = keepAlive
           }
-          keepAlive()
+          store.get('waiting').onsuccess = keepAlive
           tx.oncomplete = () => db.close()
           resolve()
         }
       }),
+    release,
   )
+}
+
+for (const action of ['Preview brief', 'Back up workspace']) {
+  test(`a delayed ${action} request cannot replace an editor or reinstate approvals`, async ({
+    page,
+  }) => {
+    await openExample(page)
+    await button(page, 'Portability report').click()
+    await page.getByRole('checkbox', { name: 'Include Instructions' }).check()
+    await holdWrite(page)
+    try {
+      await button(page, action).click()
+      await holdWrite(page, 'releaseSecond')
+      await button(page, 'Project & goal').click()
+      const editor = page.getByRole('dialog', { name: 'Edit project context' })
+      await editor.getByLabel('Project goal').fill('Keep this changed goal private.')
+      await button(page, 'Save changes').click()
+      await page.evaluate(() => Reflect.get(window, 'releaseWrite')())
+      // This transaction starts only after the delayed export check completes.
+      await page.waitForFunction(() => Reflect.get(window, 'releaseSecondStarted'))
+      await expect(editor).toHaveAttribute('aria-busy', 'true', { timeout: 1000 })
+    } finally {
+      await page.evaluate(() => {
+        Reflect.get(window, 'releaseWrite')()
+        Reflect.get(window, 'releaseSecond')?.()
+      })
+    }
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect((await dataStored(page)).includes('Keep this changed goal private.')).toBe(true)
+    await expect(page.getByRole('checkbox', { name: 'Include Project & goal' })).not.toBeChecked()
+    await button(page, 'Preview brief').click()
+    await expect(page.getByLabel('Outgoing Markdown')).not.toHaveValue(/changed goal/)
+  })
 }
 
 test('a pending edit cannot be dismissed to change approvals underneath the save', async ({
