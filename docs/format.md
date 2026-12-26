@@ -60,9 +60,10 @@ node tools/inspect.mjs fixtures/valid-v1.json
 node tools/inspect.mjs fixtures/broken-v1.json
 ```
 
-The [valid example](../fixtures/valid-v1.json) exits 0. Cedar Trail counts keeps
-counts offline, tests airplane mode next, retains the 25-byte `guide.txt` and
-lacks `waypoints.csv`. The [broken example](../fixtures/broken-v1.json) changes
+The [valid example](../fixtures/valid-v1.json) exits 0. The Cedar Trail project
+keeps counts offline. Its next task is to test airplane mode. The backup retains
+the 25-byte `guide.txt` and lacks `waypoints.csv`.
+The [broken example](../fixtures/broken-v1.json) changes
 one byte without updating its digest. It passes structural validation and exits
 1 with a SHA-256 mismatch at `documents[0]`.
 

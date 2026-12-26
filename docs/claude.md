@@ -55,8 +55,9 @@ ambiguous selections. An empty array is valid.
 Within a workspace, repeating the same ID and JSON values counts as a duplicate.
 Object key order is ignored throughout. Changes to array order, metadata or
 message text count as conflicts under the same ID. Both cases leave existing
-history and document originals intact. Import a conflicting revision into a
-separate workspace to keep both. Different IDs can share a title.
+history and document originals intact. The picker labels those records before
+selection and only allows new conversations through. Import a conflicting
+revision into a separate workspace to keep both. Different IDs can share a title.
 
 Each file reference repeats its source IDs. If the new references alone exceed
 the 25 MiB backup limit, the merge fails without changing the workspace. Select
