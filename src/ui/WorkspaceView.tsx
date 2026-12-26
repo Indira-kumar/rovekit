@@ -77,11 +77,18 @@ export function WorkspaceView({
 
   const save: Save = async (next, message) => {
     await onSave(next, message)
+    if (!selection.size) return close()
     // Approval applies to the reviewed text. An edit or supersession must
     // never silently replace it in a draft the user previously approved.
     const reviewed = new Map(rows.filter((r) => r.included).map((r) => [r.key, r.detail]))
     const kept = new Map<string, string>()
-    for (const row of buildReport(next, next.conversations.map(claude.parse), selection)) {
+    const nextChats =
+      next.conversations === workspace.conversations ? chats : next.conversations.map(claude.parse)
+    for (const row of buildReport(next, nextChats, selection)) {
+      // A multiline title and goal can move the line break between fields
+      // without changing their combined report text.
+      if (row.kind === 'goal' && (next.title !== workspace.title || next.goal !== workspace.goal))
+        continue
       if (row.included && reviewed.get(row.key) === row.detail) {
         kept.set(row.key, selection.get(row.key)!)
       }

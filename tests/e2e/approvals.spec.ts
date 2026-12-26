@@ -208,6 +208,20 @@ test('editing one field leaves other restored text and approvals intact', async 
   const next = (await backup(page)).snapshot.workspace
   expect(next).toMatchObject({ ...fields, nextTask: 'Run the offline test.' })
   await expect(approval).toBeChecked()
+
+  // Move a line from the title into the goal. The visible combined text
+  // stays identical, but the Markdown heading changes.
+  await button(page, 'Project & goal').click()
+  await page.getByLabel('Project goal').fill('Count walkers.')
+  await button(page, 'Save changes').click()
+  const project = page.getByRole('checkbox', { name: 'Include Project & goal' })
+  await project.check()
+  await button(page, 'Project & goal').click()
+  await page.getByLabel('Workspace name').fill('Cedar')
+  await page.getByLabel('Project goal').fill('Trail\nCount walkers.')
+  await button(page, 'Save changes').click()
+  await expect(project).not.toBeChecked()
+  await expect(approval).toBeChecked()
 })
 
 test('decision and gap choices preserve distinct opaque IDs across a form submission', async ({
