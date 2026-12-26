@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { handoffText } from '../core/report'
 
-// A read-only text area exposes native selection to mouse and keyboard users.
-// Never convert an entire source record into an editable outgoing draft.
+// WebKit cannot start a keyboard selection in a native readonly textarea.
+// Keep the caret movable, block edits and take every slice from the source.
 export function Excerpt({
   text,
   label,
@@ -13,6 +13,7 @@ export function Excerpt({
   onSelect: (text: string) => void
 }) {
   const [selection, setSelection] = useState('')
+  const source = handoffText(text)
   return (
     <div className="stack tight excerpt">
       <label className="field">
@@ -20,11 +21,13 @@ export function Excerpt({
         <textarea
           autoComplete="off"
           rows={5}
-          readOnly
-          value={handoffText(text)}
+          aria-readonly="true"
+          value={source}
+          onBeforeInput={(event) => event.preventDefault()}
+          onChange={() => setSelection('')}
           onSelect={(event) => {
             const area = event.currentTarget
-            setSelection(area.value.slice(area.selectionStart, area.selectionEnd))
+            setSelection(source.slice(area.selectionStart, area.selectionEnd))
           }}
         />
       </label>

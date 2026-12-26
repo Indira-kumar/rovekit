@@ -10,6 +10,10 @@ async function audit(page: Page) {
 
 async function tabTo(page: Page, target: Locator, reverse = false) {
   await expect(target).toBeVisible()
+  // On macOS WebKit uses Option+Tab to include links and buttons.
+  const allControls =
+    process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit'
+  const key = (allControls ? 'Alt+' : '') + (reverse ? 'Shift+Tab' : 'Tab')
   for (let i = 0; i < 80; i++) {
     if (await target.evaluate((element) => element === document.activeElement)) {
       const visible = await target.evaluate((element) => {
@@ -23,7 +27,7 @@ async function tabTo(page: Page, target: Locator, reverse = false) {
       expect(visible, 'A focused control must not be covered by sticky navigation').toBe(true)
       return
     }
-    await page.keyboard.press(reverse ? 'Shift+Tab' : 'Tab')
+    await page.keyboard.press(key)
   }
   throw new Error('Could not reach a primary control with the keyboard')
 }
@@ -118,6 +122,9 @@ test('the main screens pass automated accessibility checks', async ({ page }) =>
   await audit(page)
   await button(page, 'Continue elsewhere').click()
   await audit(page)
+  await button(page, 'Review a text excerpt').click()
+  await audit(page)
+  await page.keyboard.press('Escape')
   await page.getByRole('checkbox', { name: 'Include Next task' }).check()
   await button(page, 'Preview brief').click()
   await audit(page)
