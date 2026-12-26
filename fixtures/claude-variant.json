@@ -1,0 +1,57 @@
+[
+  {
+    "uuid": "synthetic-map",
+    "name": "Museum map",
+    "created_at": "2026-03-02T08:00:00Z",
+    "updated_at": "2026-03-02T08:12:00Z",
+    "extra": { "labels": ["fictional", "demo"] },
+    "chat_messages": [
+      {
+        "uuid": "start",
+        "parent_message_uuid": "00000000-0000-0000-0000-000000000000",
+        "sender": "human",
+        "created_at": "2026-03-02T08:01:00Z",
+        "text": "Legacy copy of the request.",
+        "content": [
+          { "type": "text", "text": "Plan a museum map." },
+          { "type": "unknown", "data": { "keep": true } },
+          { "type": "text", "text": "Show all entrances.", "style": "plain" }
+        ],
+        "files": [
+          {
+            "file_name": "key.txt",
+            "sha256": "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
+            "provider_flag": true
+          }
+        ],
+        "attachments": [{ "file_name": "doors.csv", "extracted_content": "door,floor\nWest,1" }],
+        "feedback": null
+      },
+      {
+        "uuid": "choice-a",
+        "parent_message_uuid": "start",
+        "sender": "assistant",
+        "text": "Start at the west entrance."
+      },
+      {
+        "uuid": "choice-b",
+        "parent_message_uuid": "start",
+        "sender": "assistant",
+        "content": [{ "type": "text", "text": "Start at the east entrance." }]
+      }
+    ]
+  },
+  {
+    "uuid": "synthetic-posters",
+    "name": "Poster colors",
+    "created_at": "2026-03-05T09:00:00Z",
+    "chat_messages": [
+      {
+        "uuid": "start",
+        "sender": "human",
+        "text": "UNSELECTED_POSTER_604",
+        "attachments": [{ "file_name": "poster.png" }]
+      }
+    ]
+  }
+]

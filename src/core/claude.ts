@@ -1,0 +1,211 @@
+import { MAX_IMPORT, MiB } from './model'
+import type {
+  Conversation,
+  ConversationAdapter,
+  FileReference,
+  Message,
+  RawConversation,
+} from './model'
+
+const ROOT = '00000000-0000-0000-0000-000000000000'
+const conversationFields = ['uuid', 'name', 'created_at', 'updated_at', 'chat_messages']
+const messageFields = [
+  'uuid',
+  'parent_message_uuid',
+  'sender',
+  'created_at',
+  'updated_at',
+  'content',
+  'text',
+  'files',
+  'attachments',
+]
+const fileFields = ['file_name', 'extracted_content', 'sha256']
+
+// Only field names we supply and numeric positions belong in diagnostics.
+function invalid(reason: string): never {
+  throw new Error(`Invalid Claude export. ${reason} Choose an extracted conversations.json array.`)
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Unknown fields also have to survive JSON serialization. In particular, JSON.parse
+// can produce Infinity from a large exponent, or trees too deep to stringify.
+function checkJson(value: unknown, depth = 0): void {
+  if (depth > 128) invalid('A conversation is nested too deeply. Simplify the export.')
+  if (Array.isArray(value)) {
+    for (const item of value) checkJson(item, depth + 1)
+  } else if (isObject(value)) {
+    const prototype = Object.getPrototypeOf(value)
+    if (prototype !== Object.prototype && prototype !== null)
+      invalid('Expected plain JSON objects.')
+    for (const key of Object.keys(value)) {
+      const field = Object.getOwnPropertyDescriptor(value, key)
+      if (!field || !('value' in field)) invalid('Expected plain JSON fields.')
+      checkJson(field.value, depth + 1)
+    }
+  } else if (
+    value !== null &&
+    typeof value !== 'string' &&
+    typeof value !== 'boolean' &&
+    !Number.isFinite(value)
+  ) {
+    invalid('A conversation contains a value that cannot be saved as JSON.')
+  }
+}
+
+function record(value: unknown, kind: string, fields: string[], warnings: Set<string>) {
+  if (!isObject(value)) invalid(`Expected a ${kind} object.`)
+  if (Object.keys(value).some((key) => !fields.includes(key))) {
+    warnings.add(`Unsupported ${kind} fields are kept in private history.`)
+  }
+  return value
+}
+
+function id(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !value.trim()) invalid(`Expected a non-empty ${field}.`)
+  return value
+}
+
+function optionalText(value: unknown, field: string): string | null {
+  if (value == null) return null
+  if (typeof value !== 'string') invalid(`Expected text for ${field}.`)
+  return value
+}
+
+function timestamp(value: unknown, field: string): string | null {
+  const text = optionalText(value, field)
+  if (text !== null && !Number.isFinite(Date.parse(text))) invalid(`Check the ${field} timestamp.`)
+  return text
+}
+
+function list(value: unknown, field: string): unknown[] {
+  if (!Array.isArray(value)) invalid(`Expected an array for ${field}.`)
+  return value
+}
+
+function readFiles(message: RawConversation, warnings: Set<string>): FileReference[] {
+  const files: FileReference[] = []
+  for (const field of ['files', 'attachments']) {
+    for (const entry of list(message[field] ?? [], field)) {
+      const file = record(entry, 'file', fileFields, warnings)
+      const name = optionalText(file.file_name, 'file_name')
+      if (!name?.trim()) {
+        warnings.add('Unnamed file entries are kept only in private history.')
+        continue
+      }
+      const digest = optionalText(file.sha256, 'sha256')
+      if (digest !== null && !/^[a-f0-9]{64}$/i.test(digest)) {
+        invalid('Expected a file sha256 of 64 hexadecimal characters.')
+      }
+      files.push({
+        name,
+        extractedText: optionalText(file.extracted_content, 'extracted_content') ?? '',
+        expectedSha256: digest?.toLowerCase() ?? null,
+      })
+    }
+  }
+  return files
+}
+
+function readMessage(input: unknown, warnings: Set<string>): Message {
+  const message = record(input, 'message', messageFields, warnings)
+  const messageId = id(message.uuid, 'message uuid')
+  if (messageId === ROOT) invalid('The root marker cannot be a message uuid.')
+  const parent = message.parent_message_uuid
+  const sender = message.sender
+  if (sender !== 'human' && sender !== 'assistant') invalid('Expected a human or assistant sender.')
+  const created = timestamp(message.created_at, 'created_at')
+  const updated = timestamp(message.updated_at, 'updated_at')
+  const legacy = optionalText(message.text, 'text')
+  const blocks: string[] = []
+  for (const value of list(message.content ?? [], 'content')) {
+    const block = record(value, 'content block', ['type', 'text'], warnings)
+    if (block.type !== 'text') {
+      warnings.add('Unsupported content blocks are kept only in private history.')
+      continue
+    }
+    if (typeof block.text !== 'string') invalid('Expected a string in a text block.')
+    blocks.push(block.text)
+  }
+  return {
+    id: messageId,
+    parentId: parent == null || parent === ROOT ? null : id(parent, 'parent_message_uuid'),
+    sender,
+    timestamp: created ?? updated,
+    text: blocks.length ? blocks.join('\n') : (legacy ?? ''),
+    files: readFiles(message, warnings),
+  }
+}
+
+// A unique child per parent and a walk from the root must cover every message.
+// This also flags missing parents, disconnected cycles and multiple possible roots.
+function isAmbiguous(messages: Message[]): boolean {
+  const child = new Map<string | null, string>()
+  for (const { id, parentId } of messages) {
+    if (child.has(parentId)) return true
+    child.set(parentId, id)
+  }
+  let seen = 0
+  let current = child.get(null)
+  while (current !== undefined) {
+    seen++
+    current = child.get(current)
+  }
+  return seen !== messages.length
+}
+
+function parse(input: unknown): Conversation {
+  checkJson(input)
+  const warnings = new Set<string>()
+  const raw = record(input, 'conversation', conversationFields, warnings)
+  const conversationId = id(raw.uuid, 'conversation uuid')
+  const name = optionalText(raw.name, 'name')
+  const created = timestamp(raw.created_at, 'created_at')
+  const updated = timestamp(raw.updated_at, 'updated_at')
+  const seen = new Set<string>()
+  const messages = list(raw.chat_messages, 'chat_messages').map((entry) => {
+    const message = readMessage(entry, warnings)
+    if (seen.has(message.id)) invalid('Duplicate message uuid in a conversation.')
+    seen.add(message.id)
+    return message
+  })
+  const ambiguous = isAmbiguous(messages)
+  if (ambiguous) warnings.add('Review branches or incomplete parent links. No path was selected.')
+  return {
+    id: conversationId,
+    title: name?.trim() ? name : 'Untitled conversation',
+    timestamp: updated ?? created,
+    messages,
+    warnings: [...warnings],
+    ambiguous,
+    raw,
+  }
+}
+
+function preview(json: string): Conversation[] {
+  if (json.length > MAX_IMPORT || new TextEncoder().encode(json).byteLength > MAX_IMPORT) {
+    invalid(
+      `The input exceeds ${MAX_IMPORT / MiB} MiB. Split it into smaller arrays of whole conversations.`,
+    )
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(json)
+  } catch {
+    // Native JSON errors can contain snippets of private history.
+    invalid('Malformed JSON. Check the file and extract any ZIP first.')
+  }
+  const seen = new Set<string>()
+  return list(data, 'conversations.json').map((entry) => {
+    const conversation = parse(entry)
+    if (seen.has(conversation.id))
+      invalid('Duplicate conversation uuid. Preview each version separately.')
+    seen.add(conversation.id)
+    return conversation
+  })
+}
+
+export const claude: ConversationAdapter = { parse, preview }
