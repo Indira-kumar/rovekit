@@ -286,3 +286,21 @@ textarea.brief {
     max-width: 250px;
   }
 }
+.report-table :is(button, input) {
+  scroll-margin-block: 110px 50px;
+}
+@media (max-width: 760px) {
+  .report-table :is(button, input) {
+    scroll-margin-top: 190px;
+  }
+}
+@media (max-height: 480px) {
+  .report-tools {
+    position: static;
+  }
+}
+@media (max-width: 480px) {
+  .actions:has(.button > svg) .button {
+    flex: 1 0 100%;
+  }
+}

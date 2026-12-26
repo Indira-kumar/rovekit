@@ -157,7 +157,7 @@ function Notes({ workspace, edit }: Pick<Props, 'workspace' | 'edit'>) {
           <Plus /> Add note
         </button>
       </div>
-      <p className="muted">Saved in backups only. Never included in a brief.</p>
+      <p className="muted">Private to this workspace and its backups. Excluded from briefs.</p>
       {workspace.notes.map((note, i) => (
         <button
           key={note.id}

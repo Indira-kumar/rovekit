@@ -320,7 +320,7 @@
 
 @container (max-width: 920px) {
   .sample img {
-    mask-image: linear-gradient(90deg, transparent 8%, black 48%);
+    mask-image: linear-gradient(90deg, transparent 20%, #0001 35%, black 55%);
   }
   .sample-copy {
     padding: 28px 30px;
@@ -331,7 +331,7 @@
   .sample img {
     height: auto;
     width: 100%;
-    mask-image: linear-gradient(0deg, black 75%, transparent);
+    mask-image: linear-gradient(0deg, black 66%, transparent);
   }
   .sample-copy {
     width: 100%;
@@ -433,5 +433,22 @@
   }
   .storage-advice {
     margin-top: 20px;
+  }
+}
+@media (max-width: 352px) {
+  .home .page-heading .button {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .home .page-heading .button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .topbar-tools {
+    gap: 9px;
+  }
+  .local-status {
+    padding-right: 9px;
   }
 }

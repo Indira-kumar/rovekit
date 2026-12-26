@@ -151,8 +151,8 @@ export function Home({ entries, busy, onOpen, onDelete, onExample, onCreate, onR
             </div>
             <h2 id="orchard-title">Orchard</h2>
             <p>
-              Explore a community garden project with two conversations, a changed decision and a
-              missing file.
+              Move a garden booking project from Claude to another AI tool. Review a changed
+              decision and a missing file.
             </p>
             <button className="button primary" disabled={busy} onClick={onExample}>
               Try an example <ArrowRight />
