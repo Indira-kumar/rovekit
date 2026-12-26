@@ -36,7 +36,7 @@ type Item = Omit<ReportRow, 'key' | 'selectable' | 'included' | 'handoff'> & {
   share?: 'whole' | string[]
 }
 
-function fileStatus(file: DocumentRecord) {
+export function fileStatus(file: DocumentRecord) {
   if (!file.original) {
     return {
       backup: 'Reference only',

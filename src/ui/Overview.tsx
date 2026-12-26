@@ -12,6 +12,7 @@ import {
   Waypoints,
 } from 'lucide-react'
 import type { Decision, DocumentRecord, Workspace } from '../core/model'
+import { fileStatus } from '../core/report'
 import type { Edit } from './EditDialog'
 
 interface Props {
@@ -132,13 +133,7 @@ export function Documents({ workspace, onDocument }: Pick<Props, 'workspace' | '
             {!file.original ? (
               <small className="warning-text">Original missing</small>
             ) : (
-              <small>
-                {!file.reference
-                  ? 'Original retained'
-                  : file.expectedSha256 === file.original.sha256
-                    ? 'Digest match'
-                    : 'User supplied'}
-              </small>
+              <small>{fileStatus(file).backup}</small>
             )}
           </span>
           <span className="item-action">{file.original ? 'Review' : 'Locate original'}</span>

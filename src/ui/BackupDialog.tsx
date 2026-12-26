@@ -2,8 +2,8 @@ import { Download, ShieldAlert } from 'lucide-react'
 import { download, safeName } from '../browser/files'
 import { serializeSnapshot } from '../core/backup'
 import type { Workspace } from '../core/model'
-import { counts } from '../core/workspace'
-import { Actions, Dialog, plural, Problem, useAction } from './common'
+import { BackupSummary } from './BackupSummary'
+import { Actions, Dialog, Problem, useAction } from './common'
 
 export function BackupDialog({
   workspace,
@@ -14,7 +14,6 @@ export function BackupDialog({
   ensureCurrent: () => Promise<boolean>
   onClose: () => void
 }) {
-  const { conversations, available, missing } = counts(workspace)
   const { run, error, busy } = useAction()
 
   function save() {
@@ -38,16 +37,7 @@ export function BackupDialog({
           Save a private JSON snapshot of <strong>{workspace.title}</strong> for recovery in
           RoveKit.
         </p>
-        <ul className="backup-list">
-          <li>{plural(conversations, 'conversation')} with full selected history</li>
-          <li>
-            Project context, decisions, gaps and {plural(workspace.notes.length, 'private note')}
-          </li>
-          <li>
-            {plural(available, 'available original')} and{' '}
-            {plural(missing, 'missing file reference')}
-          </li>
-        </ul>
+        <BackupSummary workspace={workspace} />
         <p className="warning">
           <ShieldAlert />
           <span>

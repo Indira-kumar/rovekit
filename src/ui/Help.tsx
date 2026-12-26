@@ -20,7 +20,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           </h3>
           <p>
             Download an unencrypted JSON file with your selected history, private notes and
-            available originals. Store it somewhere safe. Restore always creates a new copy.
+            available documents. Store it somewhere safe. Restore always creates a new copy.
           </p>
         </section>
         <section>

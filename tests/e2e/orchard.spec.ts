@@ -125,7 +125,9 @@ test('Orchard switches offline with five approvals and recovers two independent 
         'datetime',
         file.snapshot.snapshotAt,
       )
-      await expect(confirmation).toContainText(missing ? 'plots.csv' : 'No missing originals')
+      await expect(confirmation).toContainText(missing ? 'plots.csv' : 'No missing files')
+      if (!missing)
+        await expect(confirmation).toContainText('User supplied · plots.csv (no prior digest)')
       await button(recovery, 'Open restored workspace').click()
       const again = await backup(recovery)
       expect(isDeepStrictEqual(again.snapshot.workspace, file.snapshot.workspace)).toBe(true)

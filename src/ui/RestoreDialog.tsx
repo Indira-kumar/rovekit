@@ -4,34 +4,17 @@ import { readJsonFile } from '../browser/files'
 import { parseSnapshot } from '../core/backup'
 import { claude } from '../core/claude'
 import type { Snapshot, Workspace } from '../core/model'
-import { counts } from '../core/workspace'
-import { Actions, dateTime, Dialog, FilePicker, plural, Problem, useAction } from './common'
+import { BackupSummary } from './BackupSummary'
+import { Actions, dateTime, Dialog, FilePicker, Problem, useAction } from './common'
 
 function Summary({ workspace, snapshotAt }: { workspace: Workspace; snapshotAt: string }) {
-  const { conversations, active, available, missing } = counts(workspace)
   return (
     <div className="restore-summary">
       <h3>{workspace.title}</h3>
       <p>
         Snapshot from <time dateTime={snapshotAt}>{dateTime(snapshotAt)}</time>
       </p>
-      <ul>
-        <li>
-          {plural(conversations, 'conversation')} and {plural(active, 'active decision')}
-        </li>
-        <li>
-          {plural(available, 'available document')} and{' '}
-          {plural(workspace.notes.length, 'private note')}
-        </li>
-        <li>
-          {missing
-            ? `Missing originals (${missing}) — ${workspace.documents
-                .filter((d) => !d.original)
-                .map((d) => d.name)
-                .join(', ')}`
-            : 'No missing originals'}
-        </li>
-      </ul>
+      <BackupSummary workspace={workspace} />
     </div>
   )
 }
