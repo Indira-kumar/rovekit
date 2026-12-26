@@ -122,7 +122,9 @@ test('a quota failure creates no partial copy and the same restore can be retrie
   page,
   context,
   baseURL,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', 'Quota injection uses the Chromium DevTools protocol.')
   // Chromium reserves space after the first write, so establish the cap first.
   await page.goto('/')
   await button(page, 'Restore backup').click()

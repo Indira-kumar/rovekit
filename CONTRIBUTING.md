@@ -37,6 +37,16 @@ The browser suite includes strict typechecking and a production build. It needs
 port 4187 free. Use `npm run format` to apply Prettier. Keep byte-sensitive
 fixtures out of automatic formatting.
 
+To exercise the same flow on Firefox and WebKit, run
+
+```sh
+npx playwright install firefox webkit
+npm run test:e2e -- --browser=all
+```
+
+The quota simulation uses the Chromium DevTools protocol and runs only in
+Chromium. The rest of the suite runs on all three engines.
+
 Make one change per commit, e.g. `fix(): preserve the decision source after editing`.
 Describe the user-visible effect, checks run and compatibility impact. Include a
 synthetic regression test for bugs. For an interface change, also try a keyboard
