@@ -1,5 +1,5 @@
 import type { Conversation, Workspace } from './model'
-import { buildReport, type ReportRow } from './report'
+import { buildReport, handoffText, type ReportRow } from './report'
 
 // Keep approved text literal in Markdown, including HTML and image/link syntax.
 function plain(text: string) {
@@ -45,5 +45,5 @@ export function renderMarkdown(
     if (excerpt)
       line(row.kind === 'conversation' ? 'Conversation excerpt' : 'Document excerpt', excerpt)
   }
-  return parts.join('\n\n')
+  return handoffText(parts.join('\n\n'))
 }

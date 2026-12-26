@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { button, expect, openExample, test } from './browser'
+import { backup, button, expect, openExample, restore, test } from './browser'
 
 async function holdWrite(page: Page) {
   // Queue a competing write transaction and release it explicitly. This exercises
@@ -125,4 +126,41 @@ test('a failed clipboard retry clears previous success', async ({ page }) => {
   await button(page, 'Copy for ChatGPT').click()
   await expect(page.getByRole('alert')).toContainText('Copy failed')
   await expect(copied).toHaveCount(0, { timeout: 500 })
+})
+
+test('line endings and isolated surrogates agree across preview, clipboard and file', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => Reflect.set(window, 'sentText', text) },
+    })
+  })
+  const snapshot = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  snapshot.workspace.instructions = 'Record\r\nCompare\rFinish 🪴\uD800'
+  const original = 'Line one\r\nLine two'
+  snapshot.workspace.conversations[0].chat_messages[0].text = original
+  await page.goto('/')
+  await restore(page, JSON.stringify(snapshot))
+  await button(page, 'Open restored workspace').click()
+  await button(page, 'Continue elsewhere').click()
+  await page.getByRole('checkbox', { name: 'Include Instructions' }).check()
+  await button(page, 'Select a specific excerpt').click()
+  await page.getByLabel('Message text').press('ControlOrMeta+a')
+  await button(page, 'Include selected excerpt').click()
+  await button(page, 'Preview brief').click()
+  const preview = await page.getByLabel('Outgoing Markdown').inputValue()
+  expect(preview).toBe(
+    '**Rule** — Record\nCompare\nFinish 🪴\uFFFD\n\n**Conversation excerpt** — Line one\nLine two',
+  )
+  await button(page, 'Copy for ChatGPT').click()
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Copied')
+  expect(await page.evaluate(() => Reflect.get(window, 'sentText'))).toBe(preview)
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Download Markdown').click(),
+  ])
+  expect(await readFile(await file.path(), 'utf8')).toBe(preview)
+  await page.keyboard.press('Escape')
+  expect((await backup(page)).snapshot.workspace).toEqual(snapshot.workspace)
 })

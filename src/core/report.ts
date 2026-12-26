@@ -1,5 +1,11 @@
 import type { Conversation, DocumentRecord, Workspace } from './model'
 
+// Text areas use LF and UTF-8 downloads replace isolated UTF-16 surrogates.
+// Normalize only the handoff view so both selection and output agree with it.
+export function handoffText(text: string): string {
+  return text.replace(/\r\n?/g, '\n').toWellFormed()
+}
+
 export interface ReportRow {
   key: string
   kind:
@@ -74,7 +80,7 @@ export function buildReport(
           typeof value === 'string' &&
           value.length <= 1200 &&
           !!value.trim() &&
-          share.some((text) => text.includes(value))
+          share.some((text) => handoffText(text).includes(handoffText(value)))
     if (included) handoff = share === 'whole' ? 'Included' : 'Excerpt included'
     else if (selectable && value !== undefined && Array.isArray(share)) {
       item.reason += ' Select up to 1,200 characters exactly as they appear in the source.'

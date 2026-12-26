@@ -12,7 +12,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { download } from '../browser/files'
-import type { ReportRow } from '../core/report'
+import { handoffText, type ReportRow } from '../core/report'
 import { Dialog, plural, Problem } from './common'
 import type { Edit } from './EditDialog'
 
@@ -291,7 +291,7 @@ export function BriefDialog({
               rows={13}
               spellCheck={false}
               onChange={(e) => {
-                onEdit(e.target.value)
+                onEdit(handoffText(e.target.value))
                 setError('')
                 setCopiedText(undefined)
               }}

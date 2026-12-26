@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { handoffText } from '../core/report'
 
 // A read-only text area exposes native selection to mouse and keyboard users.
 // Never convert an entire source record into an editable outgoing draft.
@@ -19,7 +20,7 @@ export function Excerpt({
         <textarea
           rows={5}
           readOnly
-          value={text}
+          value={handoffText(text)}
           onSelect={(event) => {
             const area = event.currentTarget
             setSelection(area.value.slice(area.selectionStart, area.selectionEnd))

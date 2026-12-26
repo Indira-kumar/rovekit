@@ -207,3 +207,27 @@ test('HTML and image links in approved text remain literal Markdown text', () =>
     '**Conversation excerpt** — &lt;img src="https://example.invalid/pixel"&gt; !\\[pixel\\](https://example.invalid/pixel)',
   )
 })
+
+test('copy, textarea and UTF-8 file share line endings and well-formed Unicode without changing the archive', () => {
+  const instructions = 'Start\r\nNext\rEnd 🪴\uD800'
+  const original = { ...workspace, instructions }
+  const brief = renderMarkdown(original, [chat], new Map([['instructions:project', '']]))
+  expect(brief).toBe('**Rule** — Start\nNext\nEnd 🪴\uFFFD')
+  expect(original.instructions).toBe(instructions)
+  expect(new TextDecoder().decode(new TextEncoder().encode(brief))).toBe(brief)
+})
+
+test('multiline excerpts selected in a text area match CRLF and CR source records', () => {
+  const windowsChat = {
+    ...chat,
+    messages: [{ ...message, text: 'Hidden. Line 1\r\nLine 2. Private.' }],
+  }
+  const withText = { ...workspace, documents: [{ ...file, extractedText: 'Column 1\rColumn 2' }] }
+  const selected = new Map([
+    ['conversation:chat-187', 'Line 1\nLine 2'],
+    ['document:file-371', 'Column 1\nColumn 2'],
+  ])
+  expect(renderMarkdown(withText, [windowsChat], selected)).toBe(
+    '**Conversation excerpt** — Line 1\nLine 2\n\n**Document excerpt** — Column 1\nColumn 2',
+  )
+})
