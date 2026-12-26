@@ -14,7 +14,8 @@ conversations applies separately. One MiB is 1,048,576 bytes.
 
 - `version` is the integer `1`. Reject unknown versions.
 - `snapshotAt` is a UTC time such as `2026-06-05T17:00:00.000Z`. The fractional
-  part is optional and has one to three digits when present.
+  part is optional and has one to three digits when present. RoveKit writes whole
+  seconds so a full snapshot never gains bytes from extra timestamp precision.
 - `workspace` holds the project ID, title, goal, instructions, state, next task,
   selected raw conversations, decisions, documents, notes, gaps and manual
   dependencies. Use empty arrays for empty collections. Only the raw

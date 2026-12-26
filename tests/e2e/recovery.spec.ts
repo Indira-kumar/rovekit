@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readFile } from 'node:fs/promises'
-import { MAX_DOCUMENT, MAX_IMPORT, MAX_SNAPSHOT, MiB } from '../../src/core/model'
+import { MAX_DOCUMENT, MAX_IMPORT, MAX_SNAPSHOT } from '../../src/core/model'
 import { backup, button, dataStored, expect, home, openExample, restore, test } from './browser'
 
 const json = (content: string | Buffer) => ({
@@ -57,10 +57,15 @@ test('a 25 MiB restore works, and a change that would exceed the backup limit ne
   test.setTimeout(70_000)
   const sample = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
   // An opaque source field keeps this large fixture off screen.
-  sample.workspace.conversations[0].opaque = 'x'.repeat(19 * MiB)
+  sample.snapshotAt = '2026-06-05T17:00:00Z'
+  sample.workspace.conversations[0].opaque = ''
+  sample.workspace.conversations[0].opaque = 'x'.repeat(
+    MAX_SNAPSHOT - Buffer.byteLength(JSON.stringify(sample)),
+  )
   const compact = JSON.stringify(sample)
+  expect(Buffer.byteLength(compact)).toBe(MAX_SNAPSHOT)
   await page.goto('/')
-  await restore(page, compact + ' '.repeat(MAX_SNAPSHOT - Buffer.byteLength(compact)))
+  await restore(page, compact)
   await button(page, 'Open restored workspace').click()
   await button(page, 'Attach').click()
   const dialog = page.getByRole('dialog')

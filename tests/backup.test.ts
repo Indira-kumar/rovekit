@@ -163,7 +163,7 @@ describe('v1 snapshot recovery', () => {
     expect(restored).toEqual(before)
     expect(restored.workspace.documents[1]!.original).toBeNull()
     const again = JSON.parse(serializeSnapshot(restored.workspace))
-    expect(new Date(again.snapshotAt).toISOString()).toBe(again.snapshotAt)
+    expect(new Date(again.snapshotAt).toISOString()).toBe(again.snapshotAt.replace('Z', '.000Z'))
     expect({ ...again, snapshotAt: before.snapshotAt }).toEqual(before)
   })
 
@@ -367,4 +367,17 @@ describe('invalid backups', () => {
   ])('rejects %s', async (_reason, edit, expected) => {
     await expect(parseSnapshot(changed(edit), parse)).rejects.toThrow(expected)
   })
+})
+
+it('re-exports a full v1 file even when the source used whole-second precision', async () => {
+  const value = sample()
+  value.snapshotAt = '2026-06-05T17:00:00Z'
+  value.workspace.state = ''
+  value.workspace.state = 'x'.repeat(MAX_SNAPSHOT - Buffer.byteLength(JSON.stringify(value)))
+  const json = JSON.stringify(value)
+  expect(Buffer.byteLength(json)).toBe(MAX_SNAPSHOT)
+  const parsed = await parseSnapshot(json, parse)
+  const next = serializeSnapshot(parsed.workspace)
+  expect(Buffer.byteLength(next)).toBeLessThanOrEqual(MAX_SNAPSHOT)
+  expect(JSON.parse(next).workspace.state.length).toBe(value.workspace.state.length)
 })

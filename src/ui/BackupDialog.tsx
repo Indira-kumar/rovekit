@@ -21,7 +21,7 @@ export function BackupDialog({
     void run(async () => {
       if (!(await ensureCurrent())) return
       const timestamp = new Date().toISOString()
-      const json = serializeSnapshot(workspace, timestamp)
+      const json = serializeSnapshot(workspace)
       download(
         `${safeName(workspace.title)}-${timestamp.replace(/[:.]/g, '-')}.rovekit.json`,
         json,

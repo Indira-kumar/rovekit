@@ -249,7 +249,9 @@ function checkReferences(workspace: Workspace, parse: ConversationAdapter['parse
 
 export function serializeSnapshot(
   workspace: Workspace,
-  snapshotAt = new Date().toISOString(),
+  // Use the shortest supported precision. A full v1 file with whole seconds
+  // must not gain four bytes when we save or download a fresh copy.
+  snapshotAt = new Date().toISOString().slice(0, 19) + 'Z',
 ): string {
   const snapshot: Snapshot = { version: 1, snapshotAt, workspace }
   validateShape(snapshot)
@@ -289,5 +291,8 @@ export async function parseSnapshot(
     }
     if ((await sha256(bytes)) !== original.sha256) invalid(path, 'SHA-256 digest mismatch.')
   }
+  // An external writer can encode numbers more compactly than JSON.stringify.
+  // Verify re-exportability before the UI offers to restore the snapshot.
+  serializeSnapshot(input.workspace)
   return input
 }
