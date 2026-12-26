@@ -49,7 +49,10 @@ Chromium. The rest of the suite runs on all three engines. On a busy machine,
 append `--workers=1 --timeout=120000` to the browser command to run one test
 at a time with a longer timeout.
 
-Make one change per commit, e.g. `fix(): preserve the decision source after editing`.
+Make one change per commit. Use `type(scope): imperative summary` with `feat`,
+`fix` or `docs`. The scope must identify the affected area, issue or context,
+e.g. `fix(decisions): preserve the source after editing`.
+
 Describe the user-visible effect, checks run and compatibility impact. Include a
 synthetic regression test for bugs. For an interface change, also try a keyboard
 and a narrow window. Avoid new runtime dependencies when a small platform API

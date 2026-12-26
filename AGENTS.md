@@ -12,5 +12,8 @@ The v1 schema, independent Node reader and synthetic fixtures form the public co
 - Use synthetic inputs only. Keep personal files and browser captures out of git.
 - Run `npm ci`, `npm test`, `npm run typecheck`, `npm run build` and
   `npm run test:e2e` (requires `npx playwright install chromium`).
-  Use `npm run format:check`. Keep commits small, e.g. `feat(): add file checks`.
+  Use `npm run format:check`.
+- Keep commits atomic. Use `type(scope): imperative summary` with `feat`, `fix`
+  or `docs`. Always name the affected area, issue or context in the scope,
+  e.g. `fix(restore): preserve decision sources`. Never leave the scope empty.
 - No publishing, remote pushes or outbound services without approval.
