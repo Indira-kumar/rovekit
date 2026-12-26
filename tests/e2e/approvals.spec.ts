@@ -53,6 +53,29 @@ test('a pending edit cannot be dismissed to change approvals underneath the save
   await expect(dialog.getByLabel('Outgoing Markdown')).not.toHaveValue(/revised unapproved/)
 })
 
+test('the visible draft cannot reset while a download checks for newer edits', async ({ page }) => {
+  await openExample(page)
+  await button(page, 'Portability report').click()
+  await page.getByRole('checkbox', { name: 'Include Instructions' }).check()
+  await button(page, 'Preview brief').click()
+  const preview = page.getByLabel('Outgoing Markdown')
+  const edited = 'Only this version should leave the browser.'
+  await preview.fill(edited)
+  await holdWrite(page)
+  const download = page.waitForEvent('download')
+  try {
+    await button(page, 'Download Markdown').click()
+    await expect(preview).not.toBeEditable()
+    await expect(button(page, 'Reset edits')).toBeDisabled()
+    await expect(page.getByRole('dialog').getByLabel('Destination')).toBeDisabled()
+  } finally {
+    await page.evaluate(() => Reflect.get(window, 'releaseWrite')())
+  }
+  expect(await readFile(await (await download).path(), 'utf8')).toBe(edited)
+  await expect(preview).toHaveValue(edited)
+  await expect(button(page, 'Reset edits')).toBeEnabled()
+})
+
 for (const step of ['preview', 'copy', 'download', 'open backup', 'save backup'] as const) {
   test(`a superseding edit in a second tab blocks stale ${step}`, async ({ page, context }) => {
     await page.addInitScript(() => {

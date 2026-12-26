@@ -23,11 +23,19 @@ interface Target {
   onDestination: (destination: Destination) => void
 }
 
-function DestinationPicker({ destination, onDestination }: Target) {
+function DestinationPicker({
+  destination,
+  onDestination,
+  disabled,
+}: Target & { disabled?: boolean }) {
   return (
     <label className="destination">
       Destination
-      <select value={destination} onChange={(e) => onDestination(e.target.value as Destination)}>
+      <select
+        disabled={disabled}
+        value={destination}
+        onChange={(e) => onDestination(e.target.value as Destination)}
+      >
         {destinations.map((name) => (
           <option key={name}>{name}</option>
         ))}
@@ -274,7 +282,7 @@ export function BriefDialog({
   return (
     <Dialog title="Preview brief" onClose={onClose} wide>
       <div className="dialog-body stack">
-        <DestinationPicker {...target} />
+        <DestinationPicker {...target} disabled={sending} />
         <p>
           {codex
             ? 'Open a fresh Codex session and add the Markdown file as context.'
@@ -305,6 +313,7 @@ export function BriefDialog({
             {draft !== null && (
               <button
                 className="text-button"
+                disabled={sending}
                 onClick={() => {
                   onEdit(null)
                   setCopiedText(undefined)
