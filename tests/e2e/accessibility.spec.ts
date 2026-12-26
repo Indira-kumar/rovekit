@@ -53,6 +53,7 @@ test('keyboard users can inspect a decision, review a brief and recover after cl
   await expect(source).toBeFocused()
   await tabTo(page, button(page, 'Continue elsewhere'), true)
   await enter()
+  await expect(page.getByRole('heading', { name: 'Portability report' })).toBeFocused()
   const next = page.getByRole('checkbox', { name: 'Include Next task' })
   await tabTo(page, next)
   await page.keyboard.press('Space')
@@ -79,6 +80,24 @@ test('keyboard users can inspect a decision, review a brief and recover after cl
   await tabTo(page, button(page, 'Download private backup'))
   const [file] = await Promise.all([page.waitForEvent('download'), enter()])
   expect(await file.failure()).toBeNull()
+})
+
+test('workspace links restore focus without briefly revealing the library', async ({ page }) => {
+  await openExample(page)
+  await home(page)
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  await page.getByRole('button', { name: /^Open Orchard/ }).click()
+  const heading = page.getByRole('heading', { level: 1, name: 'Orchard' })
+  await expect(heading).toBeFocused()
+  await page.addInitScript(() => {
+    const library = new MutationObserver(() => {
+      if (document.querySelector('.library')) Reflect.set(window, 'librarySeen', true)
+    })
+    library.observe(document, { childList: true, subtree: true })
+  })
+  await page.reload()
+  await expect(heading).toBeFocused()
+  expect(await page.evaluate(() => Reflect.get(window, 'librarySeen'))).toBeUndefined()
 })
 
 test('the main screens pass automated accessibility checks', async ({ page }) => {

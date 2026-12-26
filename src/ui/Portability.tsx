@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -119,6 +119,11 @@ export function Portability({
   edited,
   ...target
 }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    // Continue elsewhere disappears when the report opens.
+    heading.current?.focus({ preventScroll: true })
+  }, [])
   const included = rows.filter((r) => r.included).length
   const preserved = rows.filter((r) =>
     ['Preserved', 'Original retained', 'Digest match', 'User supplied'].includes(r.backup),
@@ -130,7 +135,9 @@ export function Portability({
     <section aria-labelledby="report-title" className="report">
       <div className="report-intro">
         <div>
-          <h2 id="report-title">Portability report</h2>
+          <h2 id="report-title" tabIndex={-1} ref={heading}>
+            Portability report
+          </h2>
           <p>Check what stays in your backup and choose what to share as Markdown.</p>
         </div>
         <DestinationPicker {...target} />

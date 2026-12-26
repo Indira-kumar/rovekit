@@ -39,14 +39,21 @@ export function App() {
       setError('')
       setCurrent(null)
       setEntries(null)
-      try {
-        const library = await listEntries()
-        if (token !== routeRevision.current) return
-        setEntries(library)
-        if (key) {
+      // A direct link should never flash unrelated workspace names while
+      // its conversations and files load.
+      if (key) {
+        try {
           const local = await loadWorkspace(key)
           if (token === routeRevision.current) setCurrent(local)
+          return
+        } catch (err) {
+          if (token !== routeRevision.current) return
+          setError(errorMessage(err))
         }
+      }
+      try {
+        const library = await listEntries()
+        if (token === routeRevision.current) setEntries(library)
       } catch (err) {
         if (token === routeRevision.current) setError(errorMessage(err))
       }
@@ -65,12 +72,14 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  const page = modal === 'restored' ? null : (current?.entry.key ?? (entries && 'home'))
   useEffect(() => {
+    if (!page) return
     window.scrollTo(0, 0)
     if (!document.querySelector('dialog[open]')) {
       document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
-  }, [current?.entry.key])
+  }, [page])
 
   const enter = (local: LocalWorkspace, message = '', restored = false) => {
     routeRevision.current++
