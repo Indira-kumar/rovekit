@@ -38,6 +38,10 @@ test('Orchard switches offline with five approvals and recovers two independent 
   await expect(choices).toHaveCount(0)
   await expect(button(page, 'Preview brief')).toBeDisabled()
   await expect(page.getByRole('row')).toHaveCount(15)
+  const totals = page.getByText(/Private backup · .* items total/)
+  await expect(totals).toContainText(
+    '11 preserved, 1 reference only, 1 description only, 1 unknown. 14 items total.',
+  )
   await expect(page.getByRole('row', { name: /Superseded decision/ })).toContainText('Excluded')
   await expect(page.getByRole('row', { name: /Calendar integration/ })).toContainText(
     'Manual setup',
@@ -56,6 +60,7 @@ test('Orchard switches offline with five approvals and recovers two independent 
     await page.getByRole('checkbox', { name: 'Include ' + field }).check()
   }
   await expect(choices).toHaveCount(5)
+  await expect(page.getByText('5 of 14 items in brief')).toBeVisible()
   await button(page, 'Preview brief').click()
   const preview = dialog.getByLabel('Outgoing Markdown')
   const outgoing = await preview.inputValue()
@@ -99,6 +104,10 @@ test('Orchard switches offline with five approvals and recovers two independent 
   await expect(plots).toContainText('User supplied')
   await expect(page.getByText('No missing files')).toBeVisible()
   await expect(choices).toHaveCount(4)
+  await expect(page.getByText('4 of 14 items in brief')).toBeVisible()
+  await expect(totals).toContainText(
+    '12 preserved, 0 reference only, 1 description only, 1 unknown. 14 items total.',
+  )
   await button(page, 'Preview brief').click()
   const refreshed = await preview.inputValue()
   expect(refreshed).toContain('SQLite')
