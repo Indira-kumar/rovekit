@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "snapshotAt": "2026-06-05T17:00:00.000Z",
+  "workspace": {
+    "id": "cedar-trail",
+    "title": "Cedar Trail counts",
+    "goal": "Count walkers on a forest trail.",
+    "instructions": "Use local time.",
+    "state": "The counter is ready.",
+    "nextTask": "Test the counter in airplane mode.",
+    "conversations": [
+      {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "name": "Counting walkers",
+        "created_at": "2026-06-04T08:30:00.000Z",
+        "updated_at": "2026-06-04T08:32:00.000Z",
+        "chat_messages": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000002",
+            "parent_message_uuid": null,
+            "sender": "assistant",
+            "created_at": "2026-06-04T08:30:00.000Z",
+            "text": "Send every count to the server.",
+            "files": [],
+            "attachments": []
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000003",
+            "parent_message_uuid": "00000000-0000-4000-8000-000000000002",
+            "sender": "human",
+            "created_at": "2026-06-04T08:31:00.000Z",
+            "text": "Keep counts offline instead.",
+            "files": [],
+            "attachments": []
+          },
+          {
+            "uuid": "00000000-0000-4000-8000-000000000004",
+            "parent_message_uuid": "00000000-0000-4000-8000-000000000003",
+            "sender": "human",
+            "created_at": "2026-06-04T08:32:00.000Z",
+            "text": "Here is the waypoint list.",
+            "files": [],
+            "attachments": [
+              {
+                "file_name": "waypoints.csv",
+                "extracted_content": "station,km\nOak,2\n"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "decisions": [
+      {
+        "id": "send",
+        "text": "Send every count to the server.",
+        "source": {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "messageId": "00000000-0000-4000-8000-000000000002"
+        },
+        "supersededBy": "offline"
+      },
+      {
+        "id": "offline",
+        "text": "Keep counts offline instead.",
+        "source": {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "messageId": "00000000-0000-4000-8000-000000000003"
+        },
+        "supersededBy": null
+      }
+    ],
+    "documents": [
+      {
+        "id": "guide",
+        "name": "guide.txt",
+        "extractedText": "",
+        "expectedSha256": null,
+        "reference": null,
+        "original": {
+          "base64": "VGFrZSBhIGNvdW50IGV2ZXJ5IGhvdXIuCg==",
+          "size": 25,
+          "sha256": "b646dfa3426b3d87898b7bb8d688899b2528bf9ef8bcb4402134348eddc41d34"
+        }
+      },
+      {
+        "id": "waypoints",
+        "name": "waypoints.csv",
+        "extractedText": "station,km\nOak,2\n",
+        "expectedSha256": null,
+        "reference": {
+          "conversationId": "00000000-0000-4000-8000-000000000001",
+          "messageId": "00000000-0000-4000-8000-000000000004",
+          "index": 0
+        },
+        "original": null
+      }
+    ],
+    "notes": [
+      {
+        "id": "rehearsal",
+        "text": "Private rehearsal note."
+      }
+    ],
+    "gaps": [
+      {
+        "id": "location",
+        "text": "Use sample locations until the waypoint list is found.",
+        "documentId": "waypoints"
+      }
+    ],
+    "dependencies": [
+      {
+        "id": "clock",
+        "name": "Trail clock",
+        "instructions": "Set the clock by hand."
+      }
+    ]
+  }
+}
