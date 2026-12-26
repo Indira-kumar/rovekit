@@ -75,12 +75,15 @@ function Sharing({
       <button
         className={row.included ? 'share-excerpt approved' : 'share-excerpt muted'}
         onClick={() => (row.included ? onApprove(row) : onAction(row))}
-        aria-label={
-          row.included ? `Remove excerpt from ${row.label}` : `Review excerpt for ${row.label}`
-        }
       >
         {row.handoff}
-        {row.included && <span>Remove</span>}
+        {row.included ? (
+          <span>
+            Remove<span className="sr-only"> excerpt from {row.label}</span>
+          </span>
+        ) : (
+          <span className="sr-only">Review excerpt for {row.label}</span>
+        )}
       </button>
     )
   }

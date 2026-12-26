@@ -117,7 +117,7 @@ test('excerpts require manual selection and exclude surrounding history and file
   expect(brief).toBe('**Conversation excerpt** — SQLite\n\n**Document excerpt** — # Garden')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /Remove excerpt from Offline storage/ }).click()
-  await button(page, 'Remove excerpt from rules.md').click()
+  await page.getByRole('button', { name: /Remove excerpt from rules.md/ }).click()
   await expect(button(page, 'Preview brief')).toBeDisabled()
 })
 

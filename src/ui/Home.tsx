@@ -41,14 +41,13 @@ function Summary({
   const { title, counts, updatedAt, restoredFrom, example } = entry
   return (
     <li className="workspace-row">
-      <button
-        className="workspace-link"
-        onClick={onOpen}
-        aria-label={`Open ${title}, last active ${dateTime(updatedAt)}`}
-      >
+      <button className="workspace-link" onClick={onOpen}>
         <span className="folder-mark">{example ? <Sprout /> : <Folder />}</span>
         <span className="workspace-desc">
-          <span className="row-title">{title}</span>
+          <span className="row-title">
+            <span className="sr-only">Open </span>
+            {title}
+          </span>
           <span className="workspace-counts">
             <span>
               <MessageSquare />
@@ -70,7 +69,7 @@ function Summary({
           {restoredFrom && <small>Restored from {dateTime(restoredFrom)}</small>}
         </span>
         <span className="last-active">
-          Last active<time dateTime={updatedAt}>{dateTime(updatedAt)}</time>
+          Last active <time dateTime={updatedAt}>{dateTime(updatedAt)}</time>
         </span>
         <ChevronRight />
       </button>
