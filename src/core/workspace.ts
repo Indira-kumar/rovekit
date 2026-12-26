@@ -1,6 +1,9 @@
 import type { Decision, FileReference, Original, Source, Workspace } from './model'
 
-type Context = Pick<Workspace, 'title' | 'goal' | 'instructions' | 'state' | 'nextTask'>
+export type ProjectContext = Pick<
+  Workspace,
+  'title' | 'goal' | 'instructions' | 'state' | 'nextTask'
+>
 
 function required(text: string, label: string) {
   if (!text.trim()) throw new Error(`Enter ${label}.`)
@@ -24,14 +27,15 @@ export function createWorkspace(title: string): Workspace {
   }
 }
 
-export function updateContext(workspace: Workspace, fields: Context): Workspace {
+export function updateContext(workspace: Workspace, fields: Partial<ProjectContext>): Workspace {
   return {
     ...workspace,
-    title: required(fields.title, 'a workspace name'),
-    goal: fields.goal.trim(),
-    instructions: fields.instructions.trim(),
-    state: fields.state.trim(),
-    nextTask: fields.nextTask.trim(),
+    title:
+      fields.title === undefined ? workspace.title : required(fields.title, 'a workspace name'),
+    goal: fields.goal?.trim() ?? workspace.goal,
+    instructions: fields.instructions?.trim() ?? workspace.instructions,
+    state: fields.state?.trim() ?? workspace.state,
+    nextTask: fields.nextTask?.trim() ?? workspace.nextTask,
   }
 }
 

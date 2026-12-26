@@ -151,6 +151,30 @@ test('a failed clipboard retry clears previous success', async ({ page }) => {
   await expect(copied).toHaveCount(0, { timeout: 500 })
 })
 
+test('editing one field leaves other restored text and approvals intact', async ({ page }) => {
+  const snapshot = JSON.parse(await readFile('fixtures/valid-v1.json', 'utf8'))
+  const fields = {
+    title: 'Cedar\nTrail',
+    goal: '  Count walkers.  ',
+    instructions: 'Record\r\nCompare\rFinish',
+    state: 'Preserve this blank line.\n',
+  }
+  Object.assign(snapshot.workspace, fields)
+  await page.goto('/')
+  await restore(page, JSON.stringify(snapshot))
+  await button(page, 'Open restored workspace').click()
+  await button(page, 'Continue elsewhere').click()
+  const approval = page.getByRole('checkbox', { name: 'Include Instructions' })
+  await approval.check()
+  await button(page, 'Next task').click()
+  await page.getByRole('dialog').getByLabel('Next task').fill('Run the offline test.')
+  await button(page, 'Save changes').click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  const next = (await backup(page)).snapshot.workspace
+  expect(next).toMatchObject({ ...fields, nextTask: 'Run the offline test.' })
+  await expect(approval).toBeChecked()
+})
+
 test('line endings and isolated surrogates agree across preview, clipboard and file', async ({
   page,
 }) => {

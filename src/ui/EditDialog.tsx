@@ -3,6 +3,7 @@ import type { Source, Workspace } from '../core/model'
 import {
   addDecision,
   editDecision,
+  type ProjectContext,
   saveDependency,
   saveGap,
   saveNote,
@@ -23,14 +24,16 @@ function apply(workspace: Workspace, target: EditTarget, data: FormData) {
   const value = (key: string) => String(data.get(key) ?? '')
   const text = value('text')
   switch (target.kind) {
-    case 'context':
-      return updateContext(workspace, {
-        title: value('title'),
-        goal: value('goal'),
-        instructions: value('instructions'),
-        state: value('state'),
-        nextTask: value('nextTask'),
-      })
+    case 'context': {
+      // Native form controls normalize newlines and unpaired surrogates.
+      // Compare the displayed values and keep the exact originals for untouched fields.
+      const changes: Partial<ProjectContext> = {}
+      for (const key of ['title', 'goal', 'instructions', 'state', 'nextTask'] as const) {
+        const shown = workspace[key].replace(/\r\n?/g, '\n').toWellFormed()
+        if (value(key) !== shown) changes[key] = value(key)
+      }
+      return updateContext(workspace, changes)
+    }
     case 'decision': {
       const related = value('related')
       if (!target.id) return addDecision(workspace, text, target.source ?? null, related)
@@ -53,7 +56,14 @@ function editor(workspace: Workspace, target: EditTarget) {
         title: 'Edit project context',
         fields: (
           <>
-            <Field name="title" label="Workspace name" value={workspace.title} start required />
+            <Field
+              name="title"
+              label="Workspace name"
+              value={workspace.title}
+              rows={/[\r\n]/.test(workspace.title) ? 2 : 0}
+              start
+              required
+            />
             <Field
               name="goal"
               label="Project goal"
