@@ -55,6 +55,16 @@ describe('published v1 schema', () => {
 })
 
 describe('portable originals', () => {
+  it('explains how to enable file checks when Web Crypto is unavailable', async () => {
+    vi.stubGlobal('crypto', {})
+    try {
+      await expect(makeOriginal(new Uint8Array())).rejects.toThrow(/Web Crypto.*localhost/)
+      await expect(parseSnapshot(valid, parse)).rejects.toThrow(/Web Crypto.*localhost/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reproduces the fixture and detects the single changed byte independently', async () => {
     const guide = await makeOriginal(new TextEncoder().encode('Take a count every hour.\n'))
     expect(guide).toEqual(sample().workspace.documents[0]!.original)

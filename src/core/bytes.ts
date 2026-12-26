@@ -1,7 +1,11 @@
 import { MAX_DOCUMENT, type Original } from './model'
 
 export async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) {
+    throw new Error('File checks require Web Crypto. Open RoveKit on localhost or over HTTPS.')
+  }
+  const digest = await subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
