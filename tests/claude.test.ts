@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import fixture from '../fixtures/claude-variant.json' with { type: 'json' }
 import { claude, mergeConversations } from '../src/core/claude'
-import { MAX_IMPORT } from '../src/core/model'
+import { MAX_IMPORT, MiB } from '../src/core/model'
 import type { Workspace } from '../src/core/model'
 
 const first = fixture[0]!
@@ -322,5 +322,20 @@ describe('explicit Claude selections', () => {
       { conversationId: '__proto__', messageId: 'm1', index: 1 },
       { conversationId: '__proto__', messageId: 'constructor', index: 0 },
     ])
+  })
+
+  it('bounds repeated source IDs before oversized references reach storage', () => {
+    const raw = {
+      ...chat,
+      uuid: '界'.repeat(MiB / 32),
+      chat_messages: [
+        { ...message, files: Array.from({ length: 300 }, () => ({ file_name: 'x' })) },
+      ],
+    }
+    const source = workspace()
+    const preview = claude.preview(JSON.stringify([first, raw]))
+    expect(() => mergeConversations(source, preview)).toThrow(/references.+25 MiB/)
+    expect(source).toStrictEqual(workspace())
+    expect(mergeConversations(source, preview.slice(0, 1)).added).toBe(1)
   })
 })

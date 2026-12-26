@@ -55,6 +55,11 @@ message text count as conflicts under the same ID. Both cases leave existing
 history and document originals intact. Import a conflicting revision into a
 separate workspace to keep both. Different IDs can share a title.
 
+Each file reference repeats its source IDs. If the new references alone exceed
+the 25 MiB backup limit, the merge fails without changing the workspace. Select
+fewer chats or reduce a private copy of the export. The complete snapshot must
+also fit before saving.
+
 ## Extending imports
 
 1. Start with a tiny, invented fixture and a failing test in

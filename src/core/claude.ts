@@ -1,7 +1,8 @@
-import { MAX_IMPORT, MiB } from './model'
+import { MAX_IMPORT, MAX_SNAPSHOT, MiB } from './model'
 import type { Conversation, ConversationAdapter, FileReference, Message, Workspace } from './model'
 
 const ROOT = '00000000-0000-0000-0000-000000000000'
+const utf8 = new TextEncoder()
 const conversationFields = ['uuid', 'name', 'created_at', 'updated_at', 'chat_messages']
 const messageFields = [
   'uuid',
@@ -197,7 +198,7 @@ function parse(input: unknown): Conversation {
 }
 
 function preview(json: string): Conversation[] {
-  if (json.length > MAX_IMPORT || new TextEncoder().encode(json).byteLength > MAX_IMPORT) {
+  if (json.length > MAX_IMPORT || utf8.encode(json).byteLength > MAX_IMPORT) {
     invalid(
       `The input exceeds ${MAX_IMPORT / MiB} MiB. Split it into smaller arrays of whole conversations.`,
     )
@@ -247,6 +248,7 @@ export function mergeConversations(
   const byId = new Map(workspace.conversations.map((raw) => [raw.uuid, raw]))
   const conversations = [...workspace.conversations]
   const documents = [...workspace.documents]
+  let newDocumentBytes = 0
   let duplicates = 0
   let conflicts = 0
   for (const { raw } of selected) {
@@ -263,12 +265,21 @@ export function mergeConversations(
     byId.set(conversation.id, saved)
     for (const message of conversation.messages) {
       message.files.forEach((file, index) => {
-        documents.push({
+        const document = {
           ...file,
           id: crypto.randomUUID(),
           reference: { conversationId: conversation.id, messageId: message.id, index },
           original: null,
-        })
+        }
+        // Long source IDs repeat in every reference. Bound that expansion before
+        // the storage layer serializes and checks the complete snapshot.
+        newDocumentBytes += utf8.encode(JSON.stringify(document)).byteLength
+        if (newDocumentBytes > MAX_SNAPSHOT) {
+          throw new Error(
+            `File references alone exceed the ${MAX_SNAPSHOT / MiB} MiB backup limit. Select fewer conversations or reduce the export.`,
+          )
+        }
+        documents.push(document)
       })
     }
   }
