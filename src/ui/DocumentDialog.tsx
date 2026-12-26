@@ -46,7 +46,7 @@ export function DocumentDialog({ workspace, doc, example, onClose, onSave, onExc
   const original = doc?.original
   const matches = doc?.expectedSha256 && original?.sha256 === doc.expectedSha256
   return (
-    <Dialog title={title} onClose={onClose} wide={!!doc?.extractedText}>
+    <Dialog busy={busy} title={title} onClose={onClose} wide={!!doc?.extractedText}>
       <div className="dialog-body stack">
         {doc && (
           <section className="stack tight">

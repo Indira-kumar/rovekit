@@ -233,7 +233,7 @@ export function EditDialog({
   }
 
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog busy={busy} title={title} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="dialog-body stack">
           {fields}

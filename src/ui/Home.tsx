@@ -95,7 +95,7 @@ function DeleteDialog({
 }) {
   const { run, busy, error } = useAction()
   return (
-    <Dialog title="Delete local workspace?" onClose={onClose}>
+    <Dialog busy={busy} title="Delete local workspace?" onClose={onClose}>
       <div className="dialog-body stack">
         <p>
           This permanently removes <strong>{entry.title}</strong> and its contents from this

@@ -29,7 +29,7 @@ export function BackupDialog({
   }
 
   return (
-    <Dialog title="Back up workspace" onClose={onClose}>
+    <Dialog busy={busy} title="Back up workspace" onClose={onClose}>
       <div className="dialog-body stack">
         <p>
           Save a private JSON snapshot of <strong>{workspace.title}</strong> for recovery in

@@ -64,11 +64,13 @@ export function Dialog({
   onClose,
   children,
   wide,
+  busy = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  busy?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -85,18 +87,30 @@ export function Dialog({
       ref={dialog}
       className={wide ? 'wide' : undefined}
       aria-labelledby={id}
+      aria-busy={busy}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (!busy) onClose()
       }}
     >
       <div className="dialog-head">
         <h2 id={id}>{title}</h2>
-        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Close"
+          onClick={onClose}
+          disabled={busy}
+        >
           <X />
         </button>
       </div>
-      {children}
+      <div inert={busy}>{children}</div>
+      {busy && (
+        <div className="pending" role="status">
+          Working locally…
+        </div>
+      )}
     </dialog>
   )
 }

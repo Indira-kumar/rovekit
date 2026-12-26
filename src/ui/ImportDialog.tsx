@@ -61,6 +61,7 @@ export function ImportDialog({ current, onSave, onClose }: Props) {
 
   return (
     <Dialog
+      busy={busy}
       title={current ? 'Import conversations' : 'New workspace'}
       onClose={onClose}
       wide={chats.length > 0}

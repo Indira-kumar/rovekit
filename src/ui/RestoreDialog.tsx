@@ -46,7 +46,7 @@ export function RestoreDialog({
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const { run, busy, error } = useAction()
   return (
-    <Dialog title="Restore backup" onClose={onClose}>
+    <Dialog busy={busy} title="Restore backup" onClose={onClose}>
       <div className="dialog-body stack">
         <p>
           Restore a private RoveKit backup into a new workspace. Existing workspaces will stay
