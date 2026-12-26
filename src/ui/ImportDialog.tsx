@@ -66,7 +66,7 @@ export function ImportDialog({ current, onSave, onClose }: Props) {
       onClose={onClose}
       wide={chats.length > 0}
     >
-      <form onSubmit={submit}>
+      <form autoComplete="off" onSubmit={submit}>
         <div className="dialog-body stack">
           {current ? (
             <p>

@@ -170,6 +170,7 @@ export function Home({ entries, busy, onOpen, onDelete, onExample, onCreate, onR
                 <Search />
                 <input
                   type="search"
+                  autoComplete="off"
                   aria-label="Search workspaces"
                   placeholder="Search workspaces"
                   value={query}

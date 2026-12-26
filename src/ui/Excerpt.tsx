@@ -18,6 +18,7 @@ export function Excerpt({
       <label className="field">
         {label}
         <textarea
+          autoComplete="off"
           rows={5}
           readOnly
           value={handoffText(text)}

@@ -234,7 +234,7 @@ export function EditDialog({
 
   return (
     <Dialog busy={busy} title={title} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form autoComplete="off" onSubmit={submit}>
         <div className="dialog-body stack">
           {fields}
           {removable &&

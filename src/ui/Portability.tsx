@@ -286,6 +286,7 @@ export function BriefDialog({
             <textarea
               ref={preview}
               className="brief"
+              autoComplete="off"
               readOnly={sending}
               value={text}
               rows={13}

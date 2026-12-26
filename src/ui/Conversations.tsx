@@ -173,6 +173,7 @@ export function Conversations({
             <Search />
             <input
               aria-label="Search conversations"
+              autoComplete="off"
               type="search"
               placeholder="Search conversations"
               value={query}
